@@ -4,7 +4,52 @@ import {
   installFunctionalAppRoutes,
   type FunctionalAppFixture,
 } from "./support/functional-app-fixture";
-import { expectNoBrowserProblems, monitorBrowserProblems } from "./support/local-app-fixture";
+import {
+  expectNoBrowserProblems,
+  expectNoHorizontalOverflow,
+  fixtureAssetId,
+  monitorBrowserProblems,
+} from "./support/local-app-fixture";
+
+function portfolioNavigation(page: Page): Locator {
+  return page.getByRole("navigation", { name: "Portfolio navigation" });
+}
+
+function watchlistNavigation(page: Page): Locator {
+  return page.getByRole("navigation", { name: "Watchlist navigation" });
+}
+
+function overviewNavigatorLink(page: Page): Locator {
+  return portfolioNavigation(page)
+    .locator('[data-navigator-row="portfolio-overview"]')
+    .getByRole("link");
+}
+
+function positionNavigatorLink(page: Page, symbol: string): Locator {
+  return portfolioNavigation(page)
+    .locator('[data-navigator-row="position"]')
+    .filter({ hasText: symbol })
+    .getByRole("link");
+}
+
+async function expectPersistentNavigator(page: Page): Promise<void> {
+  await expect(page.getByRole("complementary", { name: "Market navigator" })).toBeVisible();
+  await expect(portfolioNavigation(page)).toBeVisible();
+  await expect(watchlistNavigation(page)).toBeVisible();
+}
+
+async function expectNoObsoleteBackControl(page: Page): Promise<void> {
+  const detail = page.getByRole("region", { name: "Market workspace detail" });
+  await expect(detail.getByRole("link", { name: /^Back\b/i })).toHaveCount(0);
+  await expect(detail.getByRole("button", { name: /^Back\b/i })).toHaveCount(0);
+}
+
+async function expectHistoryOmits(page: Page, values: readonly string[]): Promise<void> {
+  const snapshot = await page.evaluate(
+    () => `${window.location.href}\n${JSON.stringify(window.history.state)}`,
+  );
+  for (const value of values) expect(snapshot).not.toContain(value);
+}
 
 function portfolioTable(page: Page): Locator {
   return page.getByRole("table", { name: "Current portfolio positions" });
@@ -43,6 +88,53 @@ test("the routed Portfolio keeps native authority and discloses complete sourced
   await page.goto("/portfolio");
   await expect(page).toHaveURL("/portfolio");
   await expect(page.getByRole("heading", { level: 1, name: "Portfolio" })).toBeVisible();
+  await expectPersistentNavigator(page);
+  await expect(overviewNavigatorLink(page)).toHaveAttribute("aria-current", "page");
+  await expectNoObsoleteBackControl(page);
+  await expectNoHorizontalOverflow(page, "Portfolio Overview workspace");
+
+  const msftNavigator = positionNavigatorLink(page, "MSFT");
+  await msftNavigator.focus();
+  await expect(msftNavigator).toBeFocused();
+  await msftNavigator.press("Enter");
+  await expect(page).toHaveURL(`/portfolio/${fixtureAssetId}`);
+  await expect(
+    page
+      .getByRole("region", { name: "Market workspace detail" })
+      .getByRole("heading", { level: 1, name: "MSFT" }),
+  ).toBeVisible();
+  await expect(positionNavigatorLink(page, "MSFT")).toHaveAttribute("aria-current", "page");
+  await expectPersistentNavigator(page);
+  await expectNoObsoleteBackControl(page);
+
+  const nvdaNavigator = positionNavigatorLink(page, "NVDA");
+  const nvdaHref = await nvdaNavigator.getAttribute("href");
+  expect(nvdaHref).toMatch(/^\/portfolio\/[0-9a-f-]{36}$/i);
+  if (nvdaHref === null) throw new Error("The NVDA navigator row has no position route.");
+  await nvdaNavigator.click();
+  await expect(page).toHaveURL(nvdaHref);
+  await expect(
+    page
+      .getByRole("region", { name: "Market workspace detail" })
+      .getByRole("heading", { level: 1, name: "NVDA" }),
+  ).toBeVisible();
+  await expect(positionNavigatorLink(page, "NVDA")).toHaveAttribute("aria-current", "page");
+
+  await page.goBack();
+  await expect(page).toHaveURL(`/portfolio/${fixtureAssetId}`);
+  await expect(positionNavigatorLink(page, "MSFT")).toHaveAttribute("aria-current", "page");
+  await expect(
+    page
+      .getByRole("region", { name: "Market workspace detail" })
+      .getByRole("heading", { level: 1, name: "MSFT" }),
+  ).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(nvdaHref);
+  await expect(positionNavigatorLink(page, "NVDA")).toHaveAttribute("aria-current", "page");
+  await overviewNavigatorLink(page).click();
+  await expect(page).toHaveURL("/portfolio");
+  await expect(overviewNavigatorLink(page)).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 1, name: "Portfolio" })).toBeVisible();
 
   const table = portfolioTable(page);
   for (const column of [
@@ -66,10 +158,17 @@ test("the routed Portfolio keeps native authority and discloses complete sourced
     .getByRole("row")
     .all()
     .then((rows) => rows.slice(1))) {
-    await expect(row).toBeInViewport();
     const box = await row.boundingBox();
     expect(box?.height).toBeLessThanOrEqual(44);
   }
+  const tableRegion = page.getByRole("region", {
+    name: "Current portfolio positions scrollable table",
+  });
+  await expect(tableRegion).toBeVisible();
+  expect(
+    await tableRegion.evaluate((element) => element.scrollWidth > element.clientWidth),
+    "the detailed holdings remain contained in their labelled horizontal scroller",
+  ).toBe(true);
 
   const summary = page.getByRole("region", { name: "Portfolio authority summary" });
   await expect(summary).toContainText("Base totals complete");
@@ -158,6 +257,18 @@ test("the routed Portfolio keeps native authority and discloses complete sourced
     expect(new Set(colors).size).toBe(3);
   }
 
+  const guardedPosition = positionNavigatorLink(page, "MSFT");
+  await guardedPosition.click();
+  const unsavedSettings = page.getByRole("dialog", { name: "Unsaved changes" });
+  await expect(unsavedSettings).toBeVisible();
+  await expect(unsavedSettings).toContainText("Leave this editor for Portfolio?");
+  await expect(unsavedSettings.getByRole("button", { name: "Stay" })).toBeFocused();
+  await expect(page).toHaveURL("/portfolio");
+  await unsavedSettings.getByRole("button", { name: "Stay" }).click();
+  await expect(settings.getByLabel("Timezone")).toBeFocused();
+  await expect(settings).toBeVisible();
+  await expectHistoryOmits(page, ["35054.069", "Recorded fixture", "MARKET_DATA_UNAVAILABLE"]);
+
   await settings.getByLabel("Base currency").selectOption("USD");
   const refreshedPortfolio = page.waitForRequest(
     (request) =>
@@ -202,6 +313,8 @@ test("unavailable Portfolio results remain unavailable rather than becoming zero
   const problems = monitorBrowserProblems(page);
 
   await page.goto("/portfolio");
+  await expectPersistentNavigator(page);
+  await expect(overviewNavigatorLink(page)).toHaveAttribute("aria-current", "page");
   for (const resultCellIndex of [6, 7]) {
     const resultCell = positionCell(page, "SPY", resultCellIndex);
     await expect(resultCell.getByLabel("Unavailable", { exact: true })).toHaveCount(1);
@@ -236,6 +349,8 @@ test("missing FX leaves every converted result unavailable while native subtotal
   const problems = monitorBrowserProblems(page);
 
   await page.goto("/portfolio");
+  await expectPersistentNavigator(page);
+  await expect(overviewNavigatorLink(page)).toHaveAttribute("aria-current", "page");
   const summary = page.getByRole("region", { name: "Portfolio authority summary" });
   await expect(summary).toContainText("Base aggregate incomplete");
   await expect(summary).toContainText("Missing conversion: USD");

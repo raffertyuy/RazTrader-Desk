@@ -286,6 +286,8 @@ export interface FinancialChartProps {
   readonly onRange: (range: ChartRange) => void;
   readonly onInterval: (interval: ChartInterval) => void;
   readonly onToggle: (toggle: ChartToggle) => void;
+  readonly height?: number;
+  readonly compact?: boolean;
 }
 
 export function FinancialChart({
@@ -297,7 +299,10 @@ export function FinancialChart({
   onRange,
   onInterval,
   onToggle,
+  height = 480,
+  compact = false,
 }: FinancialChartProps) {
+  const boundedHeight = Math.max(360, Math.min(520, height));
   const plotRef = useRef<HTMLDivElement>(null);
   const chartHostRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<ChartRuntime | null>(null);
@@ -548,6 +553,7 @@ export function FinancialChart({
         onPanLeft={() => pan(-5)}
         onPanRight={() => pan(5)}
         onReset={reset}
+        compact={compact}
       />
       <div
         ref={plotRef}
@@ -557,7 +563,12 @@ export function FinancialChart({
         tabIndex={0}
         data-chart-ready="true"
         onKeyDown={navigate}
-        style={{ position: "relative", width: "100%", height: "480px", minHeight: "360px" }}
+        style={{
+          position: "relative",
+          width: "100%",
+          height: `${boundedHeight}px`,
+          minHeight: "360px",
+        }}
       >
         <div ref={chartHostRef} aria-hidden="true" style={{ width: "100%", height: "100%" }} />
         <div

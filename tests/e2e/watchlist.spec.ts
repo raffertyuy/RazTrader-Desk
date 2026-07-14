@@ -1,26 +1,31 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { tableLayoutStorageKey } from "@/components/ui/table-layout";
-
 import {
   installFunctionalAppRoutes,
   type FunctionalAppFixture,
 } from "./support/functional-app-fixture";
-import { monitorBrowserProblems } from "./support/local-app-fixture";
+import { fixtureAssetId, monitorBrowserProblems } from "./support/local-app-fixture";
 
 const appleAssetId = "33333333-3333-4333-8333-333333333333";
-const watchlistLayoutKey = tableLayoutStorageKey("watchlist");
+const nvidiaAssetId = "10000000-0000-4000-8000-000000000001";
+const berkshireAssetId = "10000000-0000-4000-8000-000000000002";
 
-function watchlistTable(page: Page) {
-  return page.getByRole("table", { name: "Watchlist comparison" });
+function escaped(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function rowForSymbol(page: Page, symbol: string) {
-  const table = watchlistTable(page);
-  return table
-    .getByRole("row")
-    .filter({ has: page.getByRole("link", { name: new RegExp(`^${symbol}\\b`, "i") }) })
-    .first();
+function marketNavigator(page: Page) {
+  return page.getByRole("complementary", { name: "Market navigator" });
+}
+
+function watchlistNavigation(page: Page) {
+  return marketNavigator(page).getByRole("navigation", { name: "Watchlist navigation" });
+}
+
+function watchlistLink(page: Page, symbol: string) {
+  return watchlistNavigation(page)
+    .getByRole("region", { name: "Watchlist navigation items" })
+    .getByRole("link", { name: new RegExp(`^${escaped(symbol)}\\b`, "i") });
 }
 
 function mutations(fixture: FunctionalAppFixture) {
@@ -29,7 +34,7 @@ function mutations(fixture: FunctionalAppFixture) {
   );
 }
 
-test("the routed desktop Watchlist preserves dense comparison, provenance, and canonical mutations", async ({
+test("the desktop Watchlist keeps both groups visible while selection and membership change in place", async ({
   page,
 }, testInfo) => {
   test.skip(
@@ -38,164 +43,88 @@ test("the routed desktop Watchlist preserves dense comparison, provenance, and c
   );
   const fixture = await installFunctionalAppRoutes(page);
   const problems = monitorBrowserProblems(page);
+  const primaryRoute = `/watchlist/${fixtureAssetId}`;
 
   await page.goto("/watchlist");
-  await expect(page).toHaveURL("/watchlist");
+  await expect(page).toHaveURL(primaryRoute);
   await expect(page).toHaveTitle("RazTrader Desk");
-  await expect(
-    page
-      .getByRole("navigation", { name: "Primary workspace" })
-      .getByText("RazTrader Desk", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1, name: "Watchlist" })).toBeVisible();
 
-  const table = watchlistTable(page);
-  for (const column of [
-    /asset/i,
-    /market/i,
-    /currency/i,
-    /last price/i,
-    /regular move/i,
-    /extended/i,
-    /data status/i,
-    /actions/i,
-  ]) {
-    await expect(table.getByRole("columnheader", { name: column })).toBeVisible();
-  }
-  await expect
-    .poll(async () => (await table.getByRole("row").count()) - 1)
-    .toBeGreaterThanOrEqual(10);
+  const navigator = marketNavigator(page);
+  const portfolio = navigator.getByRole("navigation", { name: "Portfolio navigation" });
+  const watchlist = watchlistNavigation(page);
+  const detail = page.getByRole("region", { name: "Market workspace detail" });
+  await expect(portfolio.getByRole("heading", { name: "Portfolio" })).toBeVisible();
+  await expect(watchlist.getByRole("heading", { name: "Watchlist" })).toBeVisible();
+  await expect(portfolio.getByRole("link", { name: /^Overview\b/i })).toBeVisible();
+  await expect(portfolio.getByRole("link", { name: /^MSFT\b/i })).toBeVisible();
+  await expect(detail.getByRole("heading", { level: 1, name: "MSFT" })).toBeVisible();
+  await expect(watchlistLink(page, "MSFT")).toHaveAttribute("aria-current", "page");
+  await expect(navigator.locator('[aria-current="page"]')).toHaveCount(1);
+  await expect(detail.getByRole("link", { name: /^Back\b/i })).toHaveCount(0);
+  await expect(detail.getByRole("button", { name: /^Back\b/i })).toHaveCount(0);
 
-  const dataStatusHeader = table.getByRole("columnheader", { name: /data status/i });
-  const actionsHeader = table.getByRole("columnheader", { name: "Actions" });
-  const scrollRegion = page.getByRole("region", {
-    name: "Watchlist comparison scrollable table",
-  });
-  const [dataStatusBox, actionsBox] = await Promise.all([
-    dataStatusHeader.boundingBox(),
-    actionsHeader.boundingBox(),
-  ]);
-  expect(dataStatusBox).not.toBeNull();
-  expect(actionsBox).not.toBeNull();
-  expect(dataStatusBox!.width).toBeGreaterThanOrEqual(300);
-  expect(await scrollRegion.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
-  );
+  await watchlistLink(page, "NVDA").click();
+  await expect(page).toHaveURL(`/watchlist/${nvidiaAssetId}`);
+  await expect(detail.getByRole("heading", { level: 1, name: "NVDA" })).toBeVisible();
+  await expect(watchlistLink(page, "NVDA")).toHaveAttribute("aria-current", "page");
 
-  await scrollRegion.evaluate((node) => {
-    node.scrollLeft = node.scrollWidth;
-  });
-  await expect.poll(() => scrollRegion.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
-  const [scrolledDataStatusBox, scrolledActionsBox] = await Promise.all([
-    dataStatusHeader.boundingBox(),
-    actionsHeader.boundingBox(),
-  ]);
-  expect(scrolledDataStatusBox).not.toBeNull();
-  expect(scrolledActionsBox).not.toBeNull();
-  expect(scrolledDataStatusBox!.x).toBeLessThan(dataStatusBox!.x);
-  expect(Math.abs(scrolledActionsBox!.x - actionsBox!.x)).toBeLessThanOrEqual(1);
-  await scrollRegion.evaluate((node) => {
-    node.scrollLeft = 0;
-  });
+  const berkshire = watchlistLink(page, "BRK.B");
+  await berkshire.focus();
+  await berkshire.press("Enter");
+  await expect(page).toHaveURL(`/watchlist/${berkshireAssetId}`);
+  await expect(detail.getByRole("heading", { level: 1, name: "BRK.B" })).toBeVisible();
+  await expect(berkshire).toHaveAttribute("aria-current", "page");
+  await expect(navigator.locator('[aria-current="page"]')).toHaveCount(1);
 
-  const extendedResize = table.getByRole("separator", { name: "Resize Extended column" });
-  await expect(extendedResize).toHaveAttribute("aria-valuenow", "168");
-  await extendedResize.focus();
-  await extendedResize.press("Shift+ArrowRight");
-  await expect(extendedResize).toHaveAttribute("aria-valuenow", "200");
-  await expect
-    .poll(() => page.evaluate((key) => window.localStorage.getItem(key), watchlistLayoutKey))
-    .toContain('"extended":200');
+  const microsoft = watchlistLink(page, "MSFT");
+  await microsoft.focus();
+  await microsoft.press("Enter");
+  await expect(page).toHaveURL(primaryRoute);
+  await expect(detail.getByRole("heading", { level: 1, name: "MSFT" })).toBeVisible();
 
-  await page.reload();
-  await expect(
-    watchlistTable(page).getByRole("separator", { name: "Resize Extended column" }),
-  ).toHaveAttribute("aria-valuenow", "200");
-  await page.getByRole("button", { name: "Reset column widths" }).click();
-  await expect(
-    watchlistTable(page).getByRole("separator", { name: "Resize Extended column" }),
-  ).toHaveAttribute("aria-valuenow", "168");
-  await expect
-    .poll(() => page.evaluate((key) => window.localStorage.getItem(key), watchlistLayoutKey))
-    .toBeNull();
-
-  await page.evaluate(
-    ({ key }) => window.localStorage.setItem(key, '{"version":1,"widths":{"extended":"wide"}}'),
-    { key: watchlistLayoutKey },
-  );
-  await page.reload();
-  await expect(
-    watchlistTable(page).getByRole("separator", { name: "Resize Extended column" }),
-  ).toHaveAttribute("aria-valuenow", "168");
-
-  const microsoft = rowForSymbol(page, "MSFT");
-  await expect(microsoft.getByRole("link", { name: /^MSFT\b/i })).toHaveAttribute(
-    "href",
-    "/watchlist/11111111-1111-4111-8111-111111111111",
-  );
-  await expect(microsoft).toContainText("Microsoft Corporation");
-  await expect(microsoft).not.toContainText("Name unavailable");
-  await expect(microsoft).toContainText("448.37 USD");
-  await expect(microsoft).toContainText("REGULAR");
-  await expect(microsoft).toContainText("Recorded fixture");
-  await expect(microsoft).toContainText("2026-07-13T08:00:00.000Z");
-  await expect(microsoft).toContainText("FRESH");
-  const microsoftProvenance = microsoft.getByLabel("Market data provenance");
-  await expect(microsoftProvenance).toContainText("Source Recorded fixture");
-  await expect(microsoftProvenance).toContainText("Session REGULAR");
-  await expect(
-    microsoftProvenance.getByLabel("Source observation: 2026-07-13T08:00:00.000Z"),
-  ).toBeVisible();
-
-  await page.getByRole("button", { name: "Find asset" }).click();
-  let search = page.getByRole("dialog", { name: "Find an asset" });
-  await search.getByRole("textbox", { name: "Symbol or company name" }).fill("MSFT");
-  await expect(search.getByText(/Nasdaq Global Select Market.*US STOCK.*USD/)).toBeVisible();
+  await watchlist.getByRole("button", { name: "Find", exact: true }).click();
+  const search = page.getByRole("dialog", { name: "Find an asset" });
+  await search.getByRole("textbox", { name: "Symbol or company name" }).fill("Apple");
+  const appleResult = search.getByRole("article").filter({ hasText: "AAPL" });
+  await expect(appleResult.getByText("AAPL", { exact: true })).toBeVisible();
   const mutationCountBeforeResearch = mutations(fixture).length;
-  await search.getByRole("button", { name: "Open research" }).click();
-  await expect(page).toHaveURL("/watchlist/11111111-1111-4111-8111-111111111111");
+  await appleResult.getByRole("button", { name: "Open research" }).click();
+
+  await expect(page).toHaveURL(`/watchlist/${appleAssetId}`);
+  await expect(detail.getByRole("heading", { level: 1, name: "AAPL" })).toBeVisible();
+  await expect(detail.getByText("Not in Watchlist", { exact: true })).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Add to Watchlist" })).toBeVisible();
+  await expect(navigator.locator('[aria-current="page"]')).toHaveCount(0);
+  await expect(portfolio.getByRole("heading", { name: "Portfolio" })).toBeVisible();
+  await expect(watchlist.getByRole("heading", { name: "Watchlist" })).toBeVisible();
+
   const researchMutations = mutations(fixture).slice(mutationCountBeforeResearch);
   expect(researchMutations).toHaveLength(1);
   expect(researchMutations[0]).toMatchObject({
     method: "POST",
     pathname: "/api/v1/assets/resolve",
-    body: { query: "MSFT", providerSymbol: "MSFT", marketHint: "US" },
+    body: { query: "Apple", providerSymbol: "AAPL", marketHint: "US" },
   });
 
-  await page.goBack();
-  await expect(page).toHaveURL("/watchlist");
-  await page.getByRole("button", { name: "Find asset" }).click();
-  search = page.getByRole("dialog", { name: "Find an asset" });
-  await search.getByRole("textbox", { name: "Symbol or company name" }).fill("Apple");
-  await expect(search.getByText("AAPL", { exact: true })).toBeVisible();
-  await expect(search.getByText(/Nasdaq Global Select Market.*US STOCK.*USD/)).toBeVisible();
-  await search.getByRole("button", { name: "Add to Watchlist" }).click();
-
-  await expect(rowForSymbol(page, "AAPL")).toBeVisible();
+  await detail.getByRole("button", { name: "Add to Watchlist" }).click();
   await expect.poll(() => fixture.watchlistSymbols()).toContain("AAPL");
-  expect(
-    fixture.requests.some(
-      (request) =>
-        request.method === "POST" &&
-        request.pathname === "/api/v1/assets/resolve" &&
-        JSON.stringify(request.body).includes('"query":"Apple"') &&
-        JSON.stringify(request.body).includes('"providerSymbol":"AAPL"'),
-    ),
-  ).toBe(true);
-  expect(
-    fixture.requests.some(
-      (request) =>
-        request.method === "POST" &&
-        request.pathname === "/api/v1/watchlist/items" &&
-        JSON.stringify(request.body).includes(appleAssetId),
-    ),
-  ).toBe(true);
-  expect(
-    fixture.requests.some(
-      (request) => request.pathname.includes("ledger") && request.method !== "GET",
-    ),
-  ).toBe(false);
+  await expect(detail.getByText("Watchlist member", { exact: true })).toBeVisible();
+  await expect(watchlistLink(page, "AAPL")).toHaveAttribute("aria-current", "page");
+  await expect(navigator.locator('[aria-current="page"]')).toHaveCount(1);
+
+  const sort = watchlist.getByRole("button", { name: "Sort", exact: true });
+  const manage = watchlist.getByRole("button", { name: "Manage", exact: true });
+  await expect(sort).toHaveAttribute("title", "Current sort: Manual order");
+  await sort.click();
+  await expect(sort).toHaveAttribute("title", "Current sort: Symbol A to Z");
+  await expect(manage).toBeDisabled();
+  await sort.click();
+  await expect(sort).toHaveAttribute("title", "Current sort: Symbol Z to A");
+  await sort.click();
+  await expect(sort).toHaveAttribute("title", "Current sort: Manual order");
+  await expect(manage).toBeEnabled();
+  await manage.click();
+  await expect(manage).toHaveAttribute("aria-pressed", "true");
 
   const symbolsBeforeMove = fixture.watchlistSymbols();
   let releaseConflictingMove!: () => void;
@@ -226,54 +155,42 @@ test("the routed desktop Watchlist preserves dense comparison, provenance, and c
     });
   });
 
-  await page.getByRole("button", { name: "Move AAPL up" }).click();
+  const moveUp = watchlist.getByRole("button", { name: "Move AAPL up" });
+  await moveUp.click();
   await expect.poll(() => conflictingMoveStarted).toBe(true);
-  const moveButtons = watchlistTable(page).getByRole("button", { name: /^Move .+ (up|down)$/ });
-  await expect.poll(() => moveButtons.count()).toBeGreaterThan(0);
-  for (let index = 0; index < (await moveButtons.count()); index += 1) {
-    await expect(moveButtons.nth(index)).toBeDisabled();
-  }
-  await expect(page.getByRole("status").filter({ hasText: /AAPL moved to position/i })).toHaveCount(
-    0,
-  );
+  await expect(moveUp).toBeDisabled();
   releaseConflictingMove();
   await expect(
-    page.getByRole("alert").filter({ hasText: "The latest order was loaded; try again." }),
+    watchlist.getByRole("alert").filter({
+      hasText: "The Watchlist changed before reordering. The latest order was loaded; try again.",
+    }),
   ).toBeVisible();
   expect(fixture.watchlistSymbols()).toEqual(symbolsBeforeMove);
-  await expect(page.getByRole("button", { name: "Move AAPL up" })).toBeEnabled();
 
-  await page.getByRole("button", { name: "Move AAPL up" }).click();
+  await expect(moveUp).toBeEnabled();
+  await moveUp.click();
   await expect.poll(() => fixture.watchlistSymbols()).not.toEqual(symbolsBeforeMove);
   await expect(
-    page.getByRole("status").filter({ hasText: /AAPL moved to position/i }),
+    page.getByRole("status").filter({ hasText: "AAPL moved up in manual Watchlist order." }),
   ).toBeVisible();
-
-  await page.getByRole("button", { name: "Move AAPL down" }).click();
+  await watchlist.getByRole("button", { name: "Move AAPL down" }).click();
   await expect.poll(() => fixture.watchlistSymbols()).toEqual(symbolsBeforeMove);
 
-  const sort = table.getByRole("button", { name: /sort by asset symbol ascending/i });
-  await sort.click();
+  await watchlist.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(
-    table.getByRole("columnheader", { name: /sort by asset symbol descending/i }),
-  ).toHaveAttribute("aria-sort", "ascending");
-  await expect(table.getByRole("button", { name: /^Move / })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Manual order" })).toBeVisible();
-  await page.getByRole("button", { name: "Manual order" }).click();
-  await expect(table.getByRole("button", { name: /^Move / }).first()).toBeVisible();
-
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "Visible quotes refreshed." }),
+    page
+      .getByRole("status")
+      .filter({ hasText: "Watchlist, active detail, and Portfolio context were refreshed." }),
   ).toBeVisible();
 
-  await rowForSymbol(page, "AAPL")
-    .getByRole("button", { name: "Remove AAPL from Watchlist" })
-    .click();
-  await expect(rowForSymbol(page, "AAPL")).toHaveCount(0);
-  await expect(
-    page.getByRole("status").filter({ hasText: /portfolio history was preserved/i }),
-  ).toBeVisible();
+  await watchlist.getByRole("button", { name: "Remove AAPL from Watchlist" }).click();
+  await expect.poll(() => fixture.watchlistSymbols()).not.toContain("AAPL");
+  await expect(watchlistLink(page, "AAPL")).toHaveCount(0);
+  await expect(detail.getByRole("heading", { level: 1, name: "AAPL" })).toBeVisible();
+  await expect(detail.getByText("Not in Watchlist", { exact: true })).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Add to Watchlist" })).toBeVisible();
+  await expect(page).toHaveURL(`/watchlist/${appleAssetId}`);
+  await expect(microsoft).toBeFocused();
 
   const reorder = fixture.requests.find(
     (request) => request.method === "PUT" && request.pathname === "/api/v1/watchlist/order",
@@ -289,7 +206,12 @@ test("the routed desktop Watchlist preserves dense comparison, provenance, and c
       (request) => request.method === "POST" && request.pathname === "/api/v1/watchlist/refresh",
     ),
   ).toBe(true);
-  expect(problems.consoleErrors).toEqual([expect.stringContaining("412 (Precondition Failed)")]);
+  expect(
+    fixture.requests.some(
+      (request) => request.pathname.includes("ledger") && request.method !== "GET",
+    ),
+  ).toBe(false);
+  expect(problems.consoleErrors).toEqual([expect.stringContaining("412")]);
   expect(problems.pageErrors).toEqual([]);
   expect(problems.failedRequests).toEqual([]);
 });

@@ -25,6 +25,44 @@ function ledgerTable(page: Page): Locator {
   return ledgerRegion(page).getByRole("table", { name: "Ordered ledger audit" });
 }
 
+function portfolioNavigation(page: Page): Locator {
+  return page.getByRole("navigation", { name: "Portfolio navigation" });
+}
+
+function watchlistNavigation(page: Page): Locator {
+  return page.getByRole("navigation", { name: "Watchlist navigation" });
+}
+
+function overviewNavigatorLink(page: Page): Locator {
+  return portfolioNavigation(page)
+    .locator('[data-navigator-row="portfolio-overview"]')
+    .getByRole("link");
+}
+
+function positionNavigatorLink(page: Page, symbol: string): Locator {
+  return portfolioNavigation(page)
+    .locator('[data-navigator-row="position"]')
+    .filter({ hasText: symbol })
+    .getByRole("link");
+}
+
+async function expectPersistentPositionFrame(page: Page): Promise<void> {
+  await expect(page.getByRole("complementary", { name: "Market navigator" })).toBeVisible();
+  await expect(portfolioNavigation(page)).toBeVisible();
+  await expect(watchlistNavigation(page)).toBeVisible();
+  await expect(positionNavigatorLink(page, "MSFT")).toHaveAttribute("aria-current", "page");
+  const detail = page.getByRole("region", { name: "Market workspace detail" });
+  await expect(detail.getByRole("link", { name: /^Back\b/i })).toHaveCount(0);
+  await expect(detail.getByRole("button", { name: /^Back\b/i })).toHaveCount(0);
+}
+
+async function expectHistoryOmits(page: Page, values: readonly string[]): Promise<void> {
+  const snapshot = await page.evaluate(
+    () => `${window.location.href}\n${JSON.stringify(window.history.state)}`,
+  );
+  for (const value of values) expect(snapshot).not.toContain(value);
+}
+
 function mutationRequests(fixture: FunctionalAppFixture) {
   return fixture.requests.filter(
     (request) => request.method !== "GET" && request.method !== "HEAD",
@@ -38,6 +76,7 @@ async function openPosition(page: Page): Promise<void> {
   await expect(page.getByRole("region", { name: "Position metrics" })).toBeVisible();
   await expect(ledgerTable(page)).toBeVisible();
   await expect(page.getByRole("region", { name: "Position planning" })).toBeVisible();
+  await expectPersistentPositionFrame(page);
 }
 
 async function openRecordDrawer(page: Page) {
@@ -60,6 +99,18 @@ test("create, edit, and confirmed delete preserve exact strings, audit arithmeti
   const problems = monitorBrowserProblems(page);
 
   await openPosition(page);
+  const projectionGetsBeforeMutation = {
+    portfolio: fixture.requests.filter(
+      (request) => request.method === "GET" && request.pathname === "/api/v1/portfolio",
+    ).length,
+    position: fixture.requests.filter(
+      (request) =>
+        request.method === "GET" && request.pathname === `/api/v1/positions/${fixtureAssetId}`,
+    ).length,
+    watchlist: fixture.requests.filter(
+      (request) => request.method === "GET" && request.pathname === "/api/v1/watchlist",
+    ).length,
+  };
   const { opener, drawer } = await openRecordDrawer(page);
   await drawer.getByLabel("Event type").selectOption("BUY");
   await drawer.getByLabel("Quantity").fill("2.500000000000000001");
@@ -160,6 +211,21 @@ test("create, edit, and confirmed delete preserve exact strings, audit arithmeti
   expect(deletion?.headers["if-match"]).toMatch(/^"ledger-/);
   expect(deletion?.headers["x-confirm-destructive"]).toBe("delete-ledger-event");
   expect(mutationRequests(fixture)).toHaveLength(3);
+  for (const [resource, before] of Object.entries(projectionGetsBeforeMutation)) {
+    const pathname =
+      resource === "portfolio"
+        ? "/api/v1/portfolio"
+        : resource === "watchlist"
+          ? "/api/v1/watchlist"
+          : `/api/v1/positions/${fixtureAssetId}`;
+    expect(
+      fixture.requests.filter(
+        (request) => request.method === "GET" && request.pathname === pathname,
+      ).length,
+      `${resource} projection reads after committed ledger mutations`,
+    ).toBeGreaterThan(before);
+  }
+  await expectPersistentPositionFrame(page);
   expectNoBrowserProblems(problems);
 });
 
@@ -188,10 +254,28 @@ test("oversell rejection preserves the exact draft and leaves the ledger project
   );
   expect(fixture.ledgerEvents()).toEqual(before);
 
-  await drawer.getByRole("button", { name: "Close ledger editor" }).click();
-  const discard = page.getByRole("dialog", { name: "Discard unsaved ledger changes?" });
-  await discard.getByRole("button", { name: "Discard and leave" }).click();
+  await overviewNavigatorLink(page).click();
+  const guardedNavigation = page.getByRole("dialog", { name: "Unsaved changes" });
+  await expect(guardedNavigation).toBeVisible();
+  await expect(guardedNavigation).toContainText("Leave this editor for Portfolio?");
+  await expect(guardedNavigation.getByRole("button", { name: "Stay" })).toBeFocused();
+  await expect(page).toHaveURL(`/portfolio/${fixtureAssetId}`);
+  await guardedNavigation.getByRole("button", { name: "Stay" }).click();
+  await expect(drawer.getByLabel("Quantity")).toBeFocused();
+  await expect(drawer.getByLabel("Quantity")).toHaveValue("10.000000000000000001");
+  await expectHistoryOmits(page, [
+    "Rejected oversell stays local",
+    "10.000000000000000001",
+    "OVERSOLD_POSITION",
+  ]);
+
+  await overviewNavigatorLink(page).click();
+  await guardedNavigation.getByRole("button", { name: "Discard and leave" }).click();
   await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL("/portfolio");
+  await expect(overviewNavigatorLink(page)).toHaveAttribute("aria-current", "page");
+  await positionNavigatorLink(page, "MSFT").click();
+  await expect(page).toHaveURL(`/portfolio/${fixtureAssetId}`);
   await expect(ledgerTable(page).getByRole("row")).toHaveCount(2);
   await expect(
     page.getByRole("region", { name: "Audit after event 1" }).getByText("10", { exact: true }),
@@ -253,5 +337,40 @@ test("a confirmed snapshot reset adds an audit baseline without erasing earlier 
     noteMarkdown: "Confirmed inventory baseline",
     resetConfirmed: true,
   });
+
+  const thesisButton = page.getByRole("button", { name: "Create investor thesis" });
+  await thesisButton.click();
+  const thesisDrawer = page.getByRole("dialog", { name: "Create investor thesis" });
+  const rationale = thesisDrawer.getByLabel("Entry rationale");
+  await rationale.fill("Private thesis draft must remain local");
+  await overviewNavigatorLink(page).click();
+  const thesisGuard = page.getByRole("dialog", { name: "Unsaved changes" });
+  await expect(thesisGuard.getByRole("button", { name: "Stay" })).toBeFocused();
+  await thesisGuard.getByRole("button", { name: "Stay" }).click();
+  await expect(rationale).toBeFocused();
+  await expect(rationale).toHaveValue("Private thesis draft must remain local");
+  await expectHistoryOmits(page, ["Private thesis draft must remain local"]);
+  await overviewNavigatorLink(page).click();
+  await thesisGuard.getByRole("button", { name: "Discard and leave" }).click();
+  await expect(page).toHaveURL("/portfolio");
+
+  await positionNavigatorLink(page, "MSFT").click();
+  await expect(page).toHaveURL(`/portfolio/${fixtureAssetId}`);
+  const targetButton = page.getByRole("button", { name: "Add personal target" });
+  await targetButton.click();
+  const targetDrawer = page.getByRole("dialog", { name: "Add personal target" });
+  const targetValue = targetDrawer.getByLabel("Target value (USD)");
+  await targetValue.fill("999.123456789");
+  await overviewNavigatorLink(page).click();
+  const targetGuard = page.getByRole("dialog", { name: "Unsaved changes" });
+  await expect(targetGuard.getByRole("button", { name: "Stay" })).toBeFocused();
+  await targetGuard.getByRole("button", { name: "Stay" }).click();
+  await expect(targetValue).toBeFocused();
+  await expect(targetValue).toHaveValue("999.123456789");
+  await expectHistoryOmits(page, ["999.123456789"]);
+  await overviewNavigatorLink(page).click();
+  await targetGuard.getByRole("button", { name: "Discard and leave" }).click();
+  await expect(page).toHaveURL("/portfolio");
+  await expect(overviewNavigatorLink(page)).toHaveAttribute("aria-current", "page");
   expectNoBrowserProblems(problems);
 });

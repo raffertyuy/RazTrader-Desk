@@ -4,26 +4,17 @@ import Link from "next/link";
 import { useSWRConfig } from "swr";
 
 import { BackupRestoreDialog } from "@/features/data-management/backup-restore-dialog";
-import {
-  providerStatusFromCaches,
-  useProviderStatusReport,
-} from "@/features/market-data/presentation-context";
+import { useMarketWorkspace } from "@/features/market-workspace/market-workspace-context";
 
 import { CurrencyBreakdown } from "./currency-breakdown";
 import styles from "./portfolio-workspace.module.css";
 import { PortfolioSummaryStrip } from "./portfolio-summary-strip";
 import { PositionsTable } from "./positions-table";
-import { usePortfolio } from "./use-portfolio";
 
 export function PortfolioWorkspace() {
-  const portfolio = usePortfolio();
+  const { portfolio } = useMarketWorkspace();
   const { mutate: mutateCache } = useSWRConfig();
   const snapshot = portfolio.data;
-  const providerStatus = providerStatusFromCaches([
-    ...(snapshot?.positions.map((position) => position.quote.cache) ?? []),
-    ...(snapshot?.baseAggregate.conversions.map((conversion) => conversion.cache) ?? []),
-  ]);
-  useProviderStatusReport("portfolio", providerStatus);
 
   const invalidateAfterRestore = async () => {
     await mutateCache((key) => typeof key === "string" && key.startsWith("/api/v1/"), undefined, {
@@ -59,10 +50,17 @@ export function PortfolioWorkspace() {
       {snapshot === undefined ? null : (
         <>
           <PortfolioSummaryStrip aggregate={snapshot.baseAggregate} />
-          <CurrencyBreakdown
-            subtotals={snapshot.nativeSubtotals}
-            conversions={snapshot.baseAggregate.conversions}
-          />
+          {snapshot.nativeSubtotals.length === 0 &&
+          snapshot.baseAggregate.conversions.length === 0 ? (
+            <p className={styles.emptyBreakdown}>
+              Native subtotals and FX evidence will appear after the first open position.
+            </p>
+          ) : (
+            <CurrencyBreakdown
+              subtotals={snapshot.nativeSubtotals}
+              conversions={snapshot.baseAggregate.conversions}
+            />
+          )}
         </>
       )}
       <PositionsTable positions={snapshot?.positions ?? []} status={status} />

@@ -44,14 +44,21 @@ route adapters. Client components do not import it.
   bounded legacy-PWA retirement before interactive editors. The root layout owns only document
   metadata, the ordinary favicon, and pre-paint theme bootstrap.
 - `components/workspace/` owns the 216px rail, 52px command bar, 28px status strip, viewport
-  guard, route/history coordination, and conservative one-release browser cleanup.
+  guard, route/history and dirty-navigation coordination, bounded route-resource recovery, and
+  conservative one-release browser cleanup.
 - `components/ui/` owns reusable desktop buttons, badges, semantic tables, panels, drawers,
   dialogs, loading/empty/error states, and sanitized Markdown presentation.
-- `features/watchlist/` and `features/research/` own their route-keyed controllers, dense table,
-  search, quote provenance, chart adapter/text alternative, facts, dividends, and news.
-- `features/portfolio/`, `features/ledger/`, and `features/planning/` own native/base summaries,
-  current-position projection display, stable audit history, contextual editors, thesis, and
-  personal targets.
+- `features/market-workspace/` owns the persistent primary-market split frame, one shared
+  Watchlist snapshot, one shared Portfolio snapshot, both labelled navigation groups, compact
+  row presentation, selection/action announcements, and contained navigator/detail overflow. It
+  is presentation composition only; it adds no combined backend resource or financial
+  calculation.
+- `features/watchlist/` and `features/research/` own membership/search controllers and the
+  route-keyed embedded research canvas: quote provenance, chart adapter/text alternative, facts,
+  dividends, analyst evidence, earnings, and news.
+- `features/portfolio/`, `features/ledger/`, and `features/planning/` own the embedded Overview and
+  current-position canvases, native/base summaries, current-position projection display, stable
+  audit history, contextual editors, thesis, and personal targets.
 - `features/import/`, `features/data-management/`, and `features/preferences/` own the dedicated
   ephemeral import workflow, backup/restore data-safety dialog, and settings drawer.
 
@@ -71,18 +78,59 @@ The App Router owns durable workspace identity:
 /portfolio/import
 ```
 
-The route group preserves the shell while each page mounts one feature controller. `/` replaces
-to `/watchlist`; invalid or deleted selections replace to their parent workspace with a bounded
-notice. Route-derived selection is the only durable asset/position selection. Opening a resolved
-non-member asset is navigation-only and does not change Watchlist membership.
+The route group preserves the shell. Inside it, `WorkspaceChrome` mounts
+`MarketWorkspaceFrame` once around the four primary market contexts. The frame parses the current
+path, keeps the Portfolio and Watchlist groups mounted, and swaps only the route page rendered in
+the labelled detail region. `/portfolio/import` bypasses this split frame and remains a dedicated
+workflow.
+
+`/` replaces to `/watchlist`. A non-empty `/watchlist` replaces once to the first valid member in
+manual order, so useful research is present without adding a redundant history entry. `/portfolio`
+is the explicit Overview selection. Valid asset and current-position paths restore the matching
+row and detail through reload, Back, and Forward. Route-derived selection is the only durable
+asset/position selection; opening a resolved non-member asset is navigation-only, marks no row
+current, and does not change Watchlist membership.
+
+Confirmed missing/deleted selections replace to their parent with a bounded announcement and
+detail-heading focus. A local read failure retains the selected route and exposes Retry instead
+of pretending the resource disappeared. A current position falls back to Overview only after a
+successful settled Portfolio snapshot proves that it has closed, preventing a transient refresh
+from changing context.
 
 Sort/filter choices may use bounded non-sensitive URL state. Theme, base currency, timezone, and
 refresh intervals are durable only through the existing preferences contract. Editor drafts, CSV
 bytes, preview/restore authority, checksums, signed decisions, idempotency keys, mutation bodies,
 and destructive approval remain memory-only and never enter URLs, History state, Cache Storage,
 IndexedDB, cookies, telemetry, or public logs. The only session-storage value introduced by the
-redesign is the narrow legacy-worker reload-loop guard; cleanup does not enumerate or clear other
-storage.
+earlier desktop redesign is the narrow legacy-worker reload-loop guard; cleanup does not enumerate
+or clear other storage. The market workspace adds no browser persistence.
+
+### Market workspace resource and identity ownership
+
+The persistent `MarketWorkspaceProvider` is the sole UI owner of the navigator's preferences,
+Watchlist, and Portfolio resources. Compact rows render those existing server-projected DTOs;
+they do not start per-row chart requests, recompute position values, or combine currencies in the
+browser. Its provider-status contribution is derived from the same quote and FX cache metadata
+already present in the snapshots. Only the selected route mounts its detail resources.
+
+SWR may retain prior data while a new request starts, so adoption is guarded at the display
+boundary:
+
+- asset detail is accepted only when `detail.asset.id` matches the route asset ID;
+- chart and news payloads are accepted only when their embedded `assetId` matches; and
+- a position envelope, including its ETag, is accepted only when `position.asset.id` matches.
+
+Consequently, rapid route selection can show a bounded loading state but cannot label an earlier
+asset's payload as the current one. A selected research quote refresh explicitly invalidates the
+Watchlist and Portfolio snapshots. A completed ledger mutation invalidates the selected position,
+Portfolio, and Watchlist projections so compact rows, Overview, and detail converge on the same
+server-owned decimal results.
+
+Ordinary navigator destinations are real same-origin links. The established dirty-navigation
+provider intercepts those links, Back, and guarded programmatic destinations such as asset search.
+Ledger, thesis, target, import-source, and settings drafts therefore complete Stay or Discard
+handling before navigation proceeds; draft contents and mutation authority never enter route or
+History state.
 
 ### Application services
 
@@ -234,9 +282,13 @@ src/
     ports/                Replaceable repository/provider/cache/system contracts
     services/             Framework-independent use-case orchestration
   components/
-    workspace/            Shell, viewport/history coordination, legacy cleanup
+    workspace/            Shell, viewport/history/dirty-route coordination, legacy cleanup
     ui/                   Reusable desktop interaction and state primitives
-  features/               Route-keyed workflow controllers and desktop views
+  features/
+    market-workspace/     Persistent dual-group navigator and route-keyed detail frame
+    watchlist/, research/  Membership and selected-asset research controllers
+    portfolio/, ledger/   Overview, current-position projection, and audit controllers
+    planning/, import/    Protected editors and the dedicated import workflow
   domain/                 Pure validation, arithmetic, normalization, schemas
   infrastructure/
     cache/                SQLite normalized market cache
@@ -249,9 +301,31 @@ scripts/                  Migration, verification, Playwright, LAN warning, AI C
 public/                   Ordinary favicon artwork only
 tests/                    Unit, integration, contract, fixtures, optional live smoke, desktop E2E
 specs/001-.../             Specification, plan, tasks, data model, and versioned contracts
-specs/002-.../             Desktop workspace contract, plan, tasks, and verification
+specs/002-.../             Historical desktop workspace contract and verification
+specs/007-.../             Unified market workspace specification, contracts, and plan
 docs/                     Operator/developer guides
 ```
+
+## Verification boundary
+
+For the unified market workspace, run each distinct final gate once:
+
+```powershell
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
+npm run test:runtime
+npm run test:e2e
+git diff --check
+```
+
+The runtime wrapper owns the development/Turbopack path. The E2E wrapper owns the single
+production build and isolated production-browser run, so a separate `npm run build` or
+`npm run verify` on the unchanged tree would duplicate that build. Schema, dependency, provider,
+and security contracts do not change in this UI composition; add their specialized checks only
+when a future change actually crosses those boundaries. Process/listener ownership is captured
+before process-spawning gates and reconciled after them.
 
 ## Architectural decisions and constraints
 
@@ -265,8 +339,11 @@ docs/                     Operator/developer guides
 - Yahoo is replaceable and optional to useful startup. No provider fallback may turn
   deterministic fixtures into apparent live data.
 - Whole-dataset restore avoids ambiguous financial-history merges.
-- Addressable App Router pages own durable selection; volatile editor/import/confirmation
+- Addressable App Router pages own durable selection. The persistent market frame owns only the
+  two navigator snapshots and active route presentation; volatile editor/import/confirmation
   authority remains inside mounted feature controllers.
+- Identity guards sit between SWR's retained prior payload and every route-keyed asset, chart,
+  news, or position display; a response for an earlier selection is never adopted as current.
 - A desktop-only viewport guard prevents narrow private rendering without inventing a mobile
   fallback, while retaining draft/focus state across a temporary resize.
 - A bounded one-release cleanup retires only the exact prior Raz Trader worker/cache namespace;

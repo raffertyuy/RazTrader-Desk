@@ -255,6 +255,8 @@ export function LedgerEventDrawer({
         title={title}
         description="Exact decimal text is sent to the local server. Saving revalidates and reprojects the complete stable event sequence."
         closeLabel="Close ledger editor"
+        modal={false}
+        allowOutsideClose={!dirty}
         onCloseAutoFocus={(focusEvent) => {
           focusEvent.preventDefault();
           returnFocusRef?.current?.focus();

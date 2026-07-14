@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 
 import type { AsyncRegionState, ProvenanceView, SafeIssue } from "@/components/ui/async-region";
 import { ClientApiError, getApi, mutateApi } from "@/lib/client/api";
@@ -256,6 +256,7 @@ export interface AssetResearchController {
 }
 
 export function useAssetResearch(assetId: string, refreshSeconds = 60): AssetResearchController {
+  const { mutate: mutateCache } = useSWRConfig();
   const [selection, setSelection] = useState<SelectionState>(() => initialSelection(assetId));
   const [refreshingSectionsState, setRefreshingSections] = useState<ReadonlySet<RefreshSection>>(
     () => new Set(),
@@ -413,6 +414,9 @@ export function useAssetResearch(assetId: string, refreshSeconds = 60): AssetRes
           sections,
         });
         await revalidateSections(sections);
+        if (sections.includes("QUOTE")) {
+          await Promise.all([mutateCache("/api/v1/watchlist"), mutateCache("/api/v1/portfolio")]);
+        }
       } catch (error) {
         if (activeAssetId.current !== requestedAssetId) return;
         setActionIssues((current) => {
@@ -430,7 +434,7 @@ export function useAssetResearch(assetId: string, refreshSeconds = 60): AssetRes
         setRefreshingSections(remaining);
       }
     },
-    [assetId, revalidateSections, routeAssetId],
+    [assetId, mutateCache, revalidateSections, routeAssetId],
   );
 
   const refresh = useCallback(() => runRefresh(refreshSections), [runRefresh]);

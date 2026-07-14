@@ -27,6 +27,7 @@ export interface DirtyNavigationHistoryAdapter {
 }
 
 export const DIRTY_NAVIGATION_STATE_KEY = "__razTraderWorkspaceNavigation";
+export const GUARDED_WORKSPACE_NAVIGATION_EVENT = "raz:guarded-workspace-navigation";
 const PRESERVED_STATE_KEY = "preservedState";
 
 type PairRole = "base" | "top";
@@ -107,6 +108,19 @@ function destinationLabel(href: string): string {
   if (href === "/portfolio" || href.startsWith("/portfolio/")) return "Portfolio";
   if (href === "/watchlist" || href.startsWith("/watchlist/")) return "Watchlist";
   return "the selected workspace";
+}
+
+export function requestGuardedWorkspaceNavigation(
+  href: string,
+  navigate: (href: string) => void,
+): boolean {
+  const event = new CustomEvent<{ readonly href: string }>(GUARDED_WORKSPACE_NAVIGATION_EVENT, {
+    cancelable: true,
+    detail: { href },
+  });
+  const allowed = window.dispatchEvent(event);
+  if (allowed) navigate(href);
+  return allowed;
 }
 
 export interface DirtyNavigationProviderProps {
@@ -243,6 +257,32 @@ export function DirtyNavigationProvider({
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [dirty]);
+
+  useEffect(() => {
+    const handleGuardedNavigation = (event: Event) => {
+      if (
+        event.defaultPrevented ||
+        !dirty ||
+        suspendedUntilCleanRef.current ||
+        promptOpenRef.current ||
+        !(event instanceof CustomEvent)
+      ) {
+        return;
+      }
+      const detail = event.detail as unknown;
+      if (!isRecord(detail) || typeof detail.href !== "string") return;
+      const url = new URL(detail.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      event.preventDefault();
+      const href = `${url.pathname}${url.search}${url.hash}`;
+      promptOpenRef.current = true;
+      setPending({ kind: "link", href, label: destinationLabel(href) });
+    };
+
+    window.addEventListener(GUARDED_WORKSPACE_NAVIGATION_EVENT, handleGuardedNavigation);
+    return () =>
+      window.removeEventListener(GUARDED_WORKSPACE_NAVIGATION_EVENT, handleGuardedNavigation);
   }, [dirty]);
 
   useEffect(() => {

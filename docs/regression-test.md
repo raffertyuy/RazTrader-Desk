@@ -46,16 +46,21 @@ npm run test:e2e:install
 Run each distinct gate once on an unchanged release candidate:
 
 ```powershell
-npm run verify
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
 npm run test:runtime
 npm run test:e2e
-npm audit --audit-level=high
+git diff --check
 ```
 
-`verify` already performs formatting, linting, strict type checking, all deterministic Vitest
-projects, and the production build. Do not duplicate those constituent commands around it. The
-runtime command adds the isolated development CSP/request-security flow; the E2E command adds the
-retained production Chromium journeys; the audit adds dependency evidence.
+The runtime command owns the isolated development/Turbopack CSP and request-security flow. The
+E2E command owns the one production build plus the isolated production Chromium journeys. Do not
+also run `npm run verify` or `npm run build` on the unchanged candidate, because either would
+duplicate that build. Run a database gate when schema/migrations change and a dependency audit
+when dependencies or the lockfile change and for an applicable release/security review; neither
+is evidence for the schema- and dependency-neutral market-workspace layout.
 
 The automated portfolio must retain owners for accounting/ledger projection, native and converted
 currency, import, backup/restore, migrations/schema/idempotency, provider normalization/cache
@@ -71,18 +76,28 @@ npx playwright test --list --project=desktop-chromium
 npx playwright test --list --project=runtime-chromium tests/e2e/runtime-security.spec.ts
 ```
 
-The limits are no more than 300 deterministic cases in 60 files and no more than 14 production
-browser cases. Counts never authorize deleting the last protected-invariant owner.
+The retained inventory is exactly 300 deterministic cases in 62 files, exactly 14 production
+browser cases across eight files, and exactly two development-runtime cases. The 62-file count is
+the measured no-growth baseline; the prior 60-file wording was stale and does not authorize
+unrelated consolidation. Counts never authorize deleting the last protected-invariant owner.
 
 ## Major workflow acceptance
 
 Use synthetic data and record only the flows affected by the release:
 
-- **Watchlist and research**: verify empty state, supported symbol search/selection, add/reorder/
-  remove persistence, detail loading, chart text alternative, and honest unavailable fields.
-- **Ledger and portfolio**: create a snapshot, buy, and valid sell; reject an oversell; preserve
-  stable history; and keep native quantity, basis, realized, and unrealized values internally
-  consistent.
+- **Unified market frame**: on Watchlist research, Portfolio Overview, and a current position,
+  keep both labelled Portfolio and Watchlist groups visible beside the detail canvas. Confirm one
+  route-matching current row, a visibly separate keyboard focus state, contained group/detail
+  scrolling, and no Back-to-list control.
+- **Watchlist and research**: verify the empty/search entry; then verify that a non-empty bare
+  Watchlist replaces once to its first valid manual-order member and immediately shows useful
+  research. Select at least three members, refresh, sort, manage order, and add/remove without
+  losing either navigator group. Open a valid non-member from search or a direct link, confirm
+  that no row is falsely current and membership is unchanged, then use the explicit Add action.
+- **Portfolio and ledger**: start on Overview, select two current positions, return to Overview,
+  and retain both navigator groups throughout. Create a snapshot, buy, and valid sell; reject an
+  oversell; preserve stable history; and keep compact rows, native quantity, basis, realized, and
+  unrealized values consistent with the refreshed server projection.
 - **Currency**: retain authoritative native subtotals, show the sourced FX pair/direction/time,
   distinguish direct and inverse conversion, and mark a missing conversion incomplete rather than
   zero.
@@ -95,6 +110,23 @@ Use synthetic data and record only the flows affected by the release:
 - **Provider degradation**: keep the local server reachable while the provider is unavailable;
   retain eligible normalized SQLite data with source/observation/last-success/session/freshness,
   and leave missing quote or FX values unavailable/incomplete.
+- **Route, history, and identity**: direct-open member research, non-member research, and a current
+  position; reload; then use Back and Forward across both navigator groups. Switch assets rapidly
+  while fixture responses are delayed and confirm that asset, chart, news, and position identity
+  never disagree with the route. Confirm a missing asset falls back with a bounded announcement,
+  a transient read error offers Retry, and a closed selected position returns to Overview only
+  after settled Portfolio revalidation.
+- **Dirty drafts**: from unsaved ledger, thesis, target, import-source, and settings editors,
+  attempt a navigator link, browser Back, and an applicable programmatic asset-search destination.
+  **Stay** must preserve the draft and restore editor focus; **Discard and leave** must clear the
+  draft before navigation completes. Confirm no note, financial value, provider payload, token,
+  or mutation authority appears in the URL or History state.
+- **Desktop density and status**: at 1280x720 in light, dark, and system themes, keep both groups,
+  selected identity/headline, and one substantive research, holdings, audit, or planning panel
+  visible without document/frame horizontal overflow or clipped primary controls. At 1440x900 or
+  wider, confirm extra room grows chart, facts, holdings, audit, and planning content before
+  margins. Check long names/values and explicit unchanged, unavailable, incomplete, stale/cached,
+  calculated, provider-sourced, and user-authored distinctions without relying only on color.
 - **Runtime and request security**: check production and development CSP, no unexpected browser/
   network/server errors, matching local origins, rejected missing/malformed/cross-scheme/
   cross-host/cross-port origins, unsupported hosts, untrusted forwarded-protocol attempts, and no
@@ -108,15 +140,15 @@ The lean suite intentionally leaves these areas outside its automated guarantee.
 applicable checks manually when the release can affect them, and record failures as real release
 findings.
 
-| Residual area             | Manual release check                                                                                         |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Visual and dense layout   | Inspect hierarchy, alignment, clipping, tables, overlays, long content, and light/dark appearance            |
-| Firefox and WebKit        | Run changed journeys in each engine when CSS, focus, events, downloads, or browser APIs may differ           |
-| Multiple viewport sizes   | Inspect 1280x720, the below-minimum guard, and at least one representative wider desktop                     |
-| Exhaustive accessibility  | Check keyboard order, focus/return, labels, landmarks, contrast, reduced motion, and non-color-only meaning  |
-| Navigation history        | Exercise deep links, reload, Back, Forward, and dirty-editor transitions                                     |
-| Performance               | Observe startup, navigation, large ledger/import work, request latency, and long tasks                       |
-| Uncommon component states | Exercise rare loading, empty, stale, unavailable, overflow, error, retry, and destructive-confirmation paths |
+| Residual area             | Manual release check                                                                                                                                                                |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Visual and dense layout   | Inspect both groups plus detail at 1280x720 and 1440x900 or wider; check hierarchy, clipping, contained overflow, panels, tables, overlays, long content, and light/dark appearance |
+| Firefox and WebKit        | Run changed journeys in each engine when CSS, focus, events, downloads, or browser APIs may differ                                                                                  |
+| Multiple viewport sizes   | Inspect 1280x720, the below-minimum guard, and at least one representative wider desktop                                                                                            |
+| Exhaustive accessibility  | Check keyboard order, focus/return, labels, landmarks, contrast, reduced motion, and non-color-only meaning                                                                         |
+| Navigation history        | Exercise both-group and non-member deep links, reload, Back, Forward, rapid selection, fallback, and all protected draft transitions                                                |
+| Performance               | Observe startup, navigation, large ledger/import work, request latency, and long tasks                                                                                              |
+| Uncommon component states | Exercise rare loading, empty, stale, unavailable, overflow, error, retry, and destructive-confirmation paths                                                                        |
 
 A passing Chromium flow does not prove pixel stability, every supported desktop size, Firefox or
 WebKit behavior, exhaustive accessibility, history behavior, latency targets, or every component
@@ -136,8 +168,8 @@ results.
 
 ## Evidence record
 
-Record the pinned Node version; the four unique gate results; deterministic and browser inventory
-counts; protected-owner review; applicable manual residual checks; optional provider result; and a
-final status/private-artifact review. Do not commit `.env.local`, `.data/`, SQLite sidecars,
-backups, exports, logs, coverage, browser reports, screenshots, traces, videos, or real portfolio
-content.
+Record the pinned Node version; each unique listed gate result; deterministic and browser
+inventory counts; protected-owner review; applicable manual residual checks; optional provider
+result; and a final status/private-artifact review. Do not commit `.env.local`, `.data/`, SQLite
+sidecars, backups, exports, logs, coverage, browser reports, screenshots, traces, videos, or real
+portfolio content.

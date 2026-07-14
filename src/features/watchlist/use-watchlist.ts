@@ -48,6 +48,14 @@ export function useWatchlist(refreshSeconds = 300) {
     await result.mutate();
   }, [result]);
 
+  const add = useCallback(
+    async (assetId: string) => {
+      await mutateApi("/api/v1/watchlist/items", "POST", { assetId });
+      await result.mutate();
+    },
+    [result],
+  );
+
   const remove = useCallback(
     async (assetId: string) => {
       if (result.data === undefined) {
@@ -129,6 +137,7 @@ export function useWatchlist(refreshSeconds = 300) {
     ...result,
     data: result.data?.data,
     etag: result.data?.etag ?? null,
+    add,
     refresh,
     remove,
     reorder,

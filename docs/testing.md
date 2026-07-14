@@ -57,15 +57,16 @@ npm run test:e2e:install
 
 There are exactly two automated browser projects:
 
-| Project            | Runtime     | Retained guarantee                                                                                                 |
-| ------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------ |
-| `desktop-chromium` | Production  | Concise watchlist, research, ledger, multi-currency, import, restore, provider-outage, and runtime-policy journeys |
-| `runtime-chromium` | Development | Development CSP, browser console/network health, and forwarded-protocol request security                           |
+| Project            | Runtime     | Retained guarantee                                                                                                                                   |
+| ------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `desktop-chromium` | Production  | Unified Watchlist/Portfolio selection, research, ledger, multi-currency, import, restore, provider degradation, history, and runtime-policy journeys |
+| `runtime-chromium` | Development | Development CSP/module graph, browser console/network health, and forwarded-protocol request security                                                |
 
 `npm run test:e2e` runs the production Chromium journeys against an isolated database and
 production build. `npm run test:runtime` runs the distinct development-server security flow.
-Production browser cases are capped at 14; adding cases requires showing that an existing lower
-layer or major journey cannot own the risk.
+The retained production inventory is exactly 14 cases across the eight files in `tests/e2e/`;
+the runtime project retains exactly two cases. Adding cases or files requires showing that an
+existing lower layer or major journey cannot own the risk and rebalancing the fixed owner.
 
 ## Lean inventory checks
 
@@ -77,25 +78,33 @@ npx playwright test --list --project=desktop-chromium
 npx playwright test --list --project=runtime-chromium tests/e2e/runtime-security.spec.ts
 ```
 
-The maintained limits are no more than 300 deterministic cases in 60 files and no more than 14
-production browser cases. A numeric target never permits deleting the last owner of a protected
-invariant.
+The measured deterministic inventory is exactly 300 cases in 62 files. The 62-file figure is the
+current no-growth baseline; the older 60-file statement was stale, not a request to delete
+unrelated evidence. Keep the deterministic portfolio at no more than 300 cases without adding a
+file, retain exactly 14 production cases across eight files, and retain the two runtime cases. A
+numeric target never permits deleting the last owner of a protected invariant.
 
 ## Final non-duplicative gates
 
-For the current release state, run each distinct gate once:
+For the current unified-workspace release state, run each distinct gate once:
 
 ```powershell
-npm run verify
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
 npm run test:runtime
 npm run test:e2e
-npm audit --audit-level=high
+git diff --check
 ```
 
-`verify` already performs formatting, linting, strict TypeScript analysis, all deterministic
-Vitest projects, and a production build. Do not surround it with those same commands on an
-unchanged tree. The runtime and production browser commands add different server/browser
-evidence; the audit adds the dependency review.
+`npm run test:e2e` owns the one production build before its isolated production-browser run.
+Do not also run `npm run verify` or `npm run build` on the unchanged tree, because either would
+duplicate that build. `npm run test:runtime` owns the distinct development/Turbopack path.
+Formatting, lint, type analysis, deterministic Vitest, runtime, production browser, and
+whitespace review are therefore each exercised once. Run database checks for schema/migration
+work and a dependency audit when dependencies or the lockfile change and for an applicable
+release/security review; neither is evidence for this dependency- and schema-neutral layout.
 
 The live Yahoo smoke remains optional and separate:
 
@@ -111,15 +120,15 @@ but do not turn it into a deterministic-suite failure or present fixture output 
 The lean portfolio intentionally does not automate the following breadth. These product
 qualities still matter; use targeted manual inspection whenever a change can affect them.
 
-| Residual area             | Manual responsibility                                                                                         |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Visual and dense layout   | Inspect alignment, clipping, themes, long content, overlays, tables, and state hierarchy in current Chromium  |
-| Firefox and WebKit        | Check changed workflows manually when engine-specific CSS, focus, events, or browser APIs are plausible       |
-| Multiple viewport sizes   | Check the 1280x720 minimum, below-minimum guard, and a representative wider desktop when layout changes       |
-| Exhaustive accessibility  | Review keyboard order, focus/return, names, landmarks, contrast, reduced motion, and non-color-only meaning   |
-| Navigation history        | Exercise deep links, reload, Back, Forward, and dirty-editor transitions when routing or editor state changes |
-| Performance               | Inspect startup, navigation, large ledgers/imports, and long tasks when code can affect latency               |
-| Uncommon component states | Exercise rare loading, empty, stale, unavailable, error, retry, overflow, and destructive-confirmation paths  |
+| Residual area             | Manual responsibility                                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Visual and dense layout   | Inspect both navigator groups plus detail at 1280x720 and a wider desktop, including themes, long values, contained overflow, panels, tables, and overlays |
+| Firefox and WebKit        | Check changed workflows manually when engine-specific CSS, focus, events, or browser APIs are plausible                                                    |
+| Multiple viewport sizes   | Check the 1280x720 minimum, below-minimum guard, and a representative wider desktop when layout changes                                                    |
+| Exhaustive accessibility  | Review keyboard order, focus/return, names, landmarks, contrast, reduced motion, and non-color-only meaning                                                |
+| Navigation history        | Exercise member/non-member deep links, reload, Back, Forward, rapid selection, fallback, and dirty ledger/thesis/target/import/settings transitions        |
+| Performance               | Inspect startup, navigation, large ledgers/imports, and long tasks when code can affect latency                                                            |
+| Uncommon component states | Exercise rare loading, empty, stale, unavailable, error, retry, overflow, and destructive-confirmation paths                                               |
 
 One passing Chromium journey does not prove these areas across every engine, viewport, theme, or
 state. A relevant failure found manually is release evidence and must not be hidden merely because

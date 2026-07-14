@@ -163,6 +163,12 @@
   background: var(--canvas);
 }
 
+.main:has([data-market-workspace]) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .workspaceNotice {
   position: sticky;
   z-index: 20;

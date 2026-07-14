@@ -239,6 +239,36 @@ test("safe re-import, reset acknowledgement, invalid rows, and reload remain exp
   const problems = monitorBrowserProblems(page);
 
   await page.goto("/portfolio/import");
+  await uploadSource(page, sampleCsv);
+  const returnToPortfolio = page.getByRole("link", { name: "Return to Portfolio" });
+  await returnToPortfolio.click();
+  const dirtyImportGuard = page.getByRole("dialog", { name: "Unsaved changes" });
+  await expect(dirtyImportGuard).toBeVisible();
+  await expect(dirtyImportGuard).toContainText("Leave this editor for Portfolio?");
+  await expect(dirtyImportGuard.getByRole("button", { name: "Stay" })).toBeFocused();
+  await expect(page).toHaveURL("/portfolio/import");
+  await dirtyImportGuard.getByRole("button", { name: "Stay" }).click();
+  await expect(sourceRegion(page).getByLabel("CSV content")).toBeFocused();
+  await expect(sourceRegion(page).getByLabel("CSV content")).toHaveValue(sampleCsv);
+  const protectedHistory = await page.evaluate(
+    () => `${window.location.href}\n${JSON.stringify(window.history.state)}`,
+  );
+  expect(protectedHistory).not.toContain("Long-term core big tech, DCA on dips, no exit target");
+  expect(protectedHistory).not.toContain(expectedSampleSha256);
+  expect(protectedHistory).not.toContain("deterministic-preview-token");
+
+  await returnToPortfolio.click();
+  await dirtyImportGuard.getByRole("button", { name: "Discard and leave" }).click();
+  await expect(page).toHaveURL("/portfolio");
+  await expect(page.getByRole("navigation", { name: "Portfolio navigation" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Watchlist navigation" })).toBeVisible();
+  const importEntry = page
+    .getByRole("navigation", { name: "Primary workspace" })
+    .getByRole("link", { name: "Import" });
+  await importEntry.click();
+  await expect(page).toHaveURL("/portfolio/import");
+  await expect(sourceRegion(page).getByLabel("CSV content")).toHaveValue("");
+
   await previewSource(page, sampleCsv);
   await page.getByRole("button", { name: "Continue to confirmation" }).click();
   await page.getByRole("button", { name: "Import 14 snapshots" }).click();

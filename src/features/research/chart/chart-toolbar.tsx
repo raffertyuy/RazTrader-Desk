@@ -16,6 +16,10 @@ const ranges: readonly { readonly value: ChartRange; readonly label: string }[] 
   { value: "MAX", label: "MAX" },
 ];
 
+const compactRanges = ranges.filter((range) =>
+  ["ONE_MONTH", "YEAR_TO_DATE", "ONE_YEAR", "FIVE_YEARS", "MAX"].includes(range.value),
+);
+
 const intervals: readonly { readonly value: ChartInterval; readonly label: string }[] = [
   { value: "5m", label: "5 min" },
   { value: "15m", label: "15 min" },
@@ -47,6 +51,7 @@ export interface ChartToolbarProps {
   readonly onPanLeft: () => void;
   readonly onPanRight: () => void;
   readonly onReset: () => void;
+  readonly compact?: boolean;
 }
 
 export function ChartToolbar({
@@ -61,46 +66,56 @@ export function ChartToolbar({
   onPanLeft,
   onPanRight,
   onReset,
+  compact = false,
 }: ChartToolbarProps) {
   return (
     <div role="toolbar" aria-label="Chart controls">
-      <SegmentedControl label="Chart range" value={range} options={ranges} onChange={onRange} />
       <SegmentedControl
-        label="Chart interval"
-        value={interval}
-        options={intervals}
-        onChange={onInterval}
+        label="Chart range"
+        value={range}
+        options={compact ? compactRanges : ranges}
+        onChange={onRange}
       />
-      <div role="group" aria-label="Chart indicators">
-        {indicators.map((indicator) => (
-          <Button
-            key={indicator.value}
-            size="compact"
-            variant="quiet"
-            aria-pressed={active.has(indicator.value)}
-            onClick={() => onToggle(indicator.value)}
-          >
-            {indicator.label}
-          </Button>
-        ))}
-      </div>
-      <div role="group" aria-label="Chart viewport">
-        <Button size="compact" variant="quiet" onClick={onZoomIn}>
-          Zoom in
-        </Button>
-        <Button size="compact" variant="quiet" onClick={onZoomOut}>
-          Zoom out
-        </Button>
-        <Button size="compact" variant="quiet" onClick={onPanLeft}>
-          Pan left
-        </Button>
-        <Button size="compact" variant="quiet" onClick={onPanRight}>
-          Pan right
-        </Button>
-        <Button size="compact" variant="quiet" onClick={onReset}>
-          Reset chart view
-        </Button>
-      </div>
+      {compact ? null : (
+        <>
+          <SegmentedControl
+            label="Chart interval"
+            value={interval}
+            options={intervals}
+            onChange={onInterval}
+          />
+          <div role="group" aria-label="Chart indicators">
+            {indicators.map((indicator) => (
+              <Button
+                key={indicator.value}
+                size="compact"
+                variant="quiet"
+                aria-pressed={active.has(indicator.value)}
+                onClick={() => onToggle(indicator.value)}
+              >
+                {indicator.label}
+              </Button>
+            ))}
+          </div>
+          <div role="group" aria-label="Chart viewport">
+            <Button size="compact" variant="quiet" onClick={onZoomIn}>
+              Zoom in
+            </Button>
+            <Button size="compact" variant="quiet" onClick={onZoomOut}>
+              Zoom out
+            </Button>
+            <Button size="compact" variant="quiet" onClick={onPanLeft}>
+              Pan left
+            </Button>
+            <Button size="compact" variant="quiet" onClick={onPanRight}>
+              Pan right
+            </Button>
+            <Button size="compact" variant="quiet" onClick={onReset}>
+              Reset chart view
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -54,8 +54,17 @@ remains strict and excludes that token.
 
 Dimensions are CSS pixels at the browser's current zoom. The persistent shell uses a 216px
 navigation rail, 52px command bar, workspace canvas, and 28px local/provider/disclaimer strip.
-Wide financial tables may scroll inside a labelled region, but the page must not develop
-horizontal overflow at a supported viewport.
+On primary market routes, the canvas becomes a two-column frame: a responsive 296–344px market
+navigator on the left and a `min-width: 0` detail region on the right. The navigator always
+contains labelled Portfolio and Watchlist groups. Each group has a contained row scroller and the
+detail has its own vertical scroller; wide financial tables remain contained in labelled regions.
+The page must not develop horizontal or double-page scrolling at a supported viewport.
+
+At 1280x720, both groups, the selected identity and headline metrics, and at least one useful
+research, comparison, audit, or planning panel share the viewport. At wider sizes, chart, facts,
+holdings, audit, and planning content grows or adds columns before margins grow. Loading, empty,
+unavailable, incomplete, stale/cached, and error regions collapse to concise truthful states
+instead of reserving unexplained blank cards.
 
 On an initial load below the minimum, the app measures the viewport before mounting feature
 controllers and does not reveal private values behind the notice. If a window crosses below the
@@ -65,17 +74,27 @@ supported size restores the workspace and focus.
 
 ## Routes and reload behavior
 
-| Route                   | Purpose                        | Reload/direct-link behavior                                      |
-| ----------------------- | ------------------------------ | ---------------------------------------------------------------- |
-| `/watchlist`            | Watchlist comparison workspace | Restores the Watchlist grid                                      |
-| `/watchlist/<asset-id>` | Asset research                 | Restores any valid resolved asset without adding it              |
-| `/portfolio`            | Portfolio comparison workspace | Restores the Portfolio grid                                      |
-| `/portfolio/<asset-id>` | Position ledger and planning   | Restores a current position                                      |
-| `/portfolio/import`     | Position import                | Restores Source only; Preview, Confirm, and Result are ephemeral |
+| Route                   | Selected context              | Reload/direct-link behavior                                                               |
+| ----------------------- | ----------------------------- | ----------------------------------------------------------------------------------------- |
+| `/watchlist`            | Watchlist entry               | If non-empty, replaces once to the first valid manual-order member; otherwise stays empty |
+| `/watchlist/<asset-id>` | Member or non-member research | Restores any valid resolved asset without changing membership                             |
+| `/portfolio`            | Portfolio Overview            | Restores aggregate/native/FX evidence and the detailed holdings comparison                |
+| `/portfolio/<asset-id>` | Current position              | Restores market context, projected ledger, thesis, targets, and provider facts            |
+| `/portfolio/import`     | Position import               | Excludes the market split frame; Source restores, later stages remain ephemeral           |
 
-Invalid or no-longer-accessible asset/position routes replace to the parent workspace with a
-bounded notice. They do not expose a raw ID or create a Back/Forward loop. Opening research is
-navigation-only; adding to the Watchlist remains a separate mutation.
+The first four locations share the same persistent two-group market navigator. Its links update
+only the right detail context, so Watchlist and Portfolio rows and their scroll positions remain
+available without a Back-to-list action. The active route supplies the single current row;
+direct links, reload, Back, and Forward restore that route-derived selection. A valid researched
+asset that is not a Watchlist member leaves both groups unselected and exposes an explicit
+**Add to Watchlist** action.
+
+A confirmed missing or no-longer-accessible asset/position route replaces to its parent context
+with a bounded notice and focuses the restored detail heading. A selected position that closes is
+restored to Portfolio Overview only after a successful, settled Portfolio revalidation confirms
+that it is gone. A transient local read failure does not masquerade as deletion: it preserves the
+selected route and shows a bounded Retry state. These transitions do not expose a raw ID or create
+a Back/Forward loop.
 
 Only non-sensitive route and presentation context may survive navigation. CSV bytes, private
 notes, unsaved editor fields, preview/restore tokens, checksums, signed decisions, destructive
@@ -84,14 +103,21 @@ storage, telemetry, or public logs.
 
 ## Workspace map
 
-- **Watchlist** is a dense comparison table with explicit source, observation, session,
-  freshness, unavailable values, and separate row actions.
-- **Asset research** keeps quote provenance first, a chart-led center, a 304px facts rail, and
-  independent analyst, earnings, dividend, and news regions.
-- **Portfolio** keeps native-currency subtotals authoritative and discloses every sourced FX
-  conversion; missing FX leaves the aggregate incomplete.
-- **Position** presents the stable ledger audit as the primary area and keeps personal thesis and
-  targets visibly separate from provider analyst facts.
+- **Unified market navigator** keeps Portfolio Overview, current positions, and Watchlist members
+  visible together. Compact rows use existing native values, directional movement, and concise
+  source/freshness/session evidence. Current, keyboard focus, unchanged, stale/cached,
+  unavailable, and incomplete states use text or symbols as well as color. Find, refresh, sort,
+  manual-order, and remove controls stay within the Watchlist group.
+- **Watchlist entry and asset research** select the first manual-order member automatically when
+  possible, then keep quote provenance, a bounded chart and text alternative, facts, analyst,
+  earnings, dividend, and news regions in the adjacent canvas. Valid non-member research remains
+  visible and is never silently added.
+- **Portfolio Overview** keeps native-currency subtotals authoritative, discloses every sourced FX
+  conversion, and retains the detailed holdings comparison; missing FX leaves the aggregate
+  explicitly incomplete.
+- **Current position** combines native position metrics and market context with the stable ledger
+  audit, personal thesis, targets, and provider analyst facts. Personal and calculated evidence
+  remain labelled separately from provider-sourced evidence.
 - **Import** uses Source -> Preview -> Confirm -> Result on a dedicated route. Exact source and
   confirmation authority are held only in memory and are revalidated by the unchanged API.
 - **Settings and data safety** use focused desktop drawers/dialogs with dirty-state, ETag,
@@ -119,11 +145,20 @@ as a live-looking outage fallback.
 
 ## Accessibility
 
-Desktop-only support does not reduce accessibility requirements. Primary routes, tables, search,
-chart controls and text alternative, drawers, dialogs, confirmations, import, restore, settings,
-thesis, and targets remain keyboard operable. Light, dark, and system themes retain visible focus,
-WCAG 2.2 AA contrast, reduced-motion behavior, tabular numerals, and non-color-only gain/loss,
-freshness, unavailable, destructive, and incomplete-FX states.
+Desktop-only support does not reduce accessibility requirements. Portfolio and Watchlist are
+separate labelled navigation landmarks, their row regions are labelled and keyboard-scrollable,
+and exactly one matching market row uses `aria-current="page"`. Keyboard focus remains visibly
+distinct from the current route. Route/history restoration scrolls the current row into view
+without moving focus; invalid-selection recovery announces the change and targets the restored
+detail heading.
+
+Primary routes, row actions, tables, search, chart controls and text alternative, drawers,
+dialogs, confirmations, import, restore, settings, ledger, thesis, and targets remain keyboard
+operable. Navigator links, browser Back, and programmatic asset-search navigation all use the
+same dirty-navigation contract. Stay returns focus to the editor; Discard completes before the
+route changes. Light, dark, and system themes retain visible focus, WCAG 2.2 AA contrast,
+reduced-motion behavior, tabular numerals, and non-color-only gain/loss, freshness, unavailable,
+destructive, and incomplete-FX states.
 
 ## No PWA or mobile surface
 

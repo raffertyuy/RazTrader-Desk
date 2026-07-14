@@ -2,6 +2,9 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
+
+import type { WorkspaceFallbackHref } from "./workspace-fallback-focus";
 import { getWorkspaceFallback, type WorkspaceRoute } from "./workspace-location";
 
 export type AssetRouteResolution =
@@ -20,7 +23,7 @@ export interface WorkspaceRouteResolver {
 export interface WorkspaceRouteNavigation {
   replace(href: "/watchlist" | "/portfolio"): void;
   announce(message: string): void;
-  focusWorkspaceHeading(): void;
+  requestFallbackFocus(href: WorkspaceFallbackHref): void;
 }
 
 export interface RoutedWorkspaceProps {
@@ -32,15 +35,20 @@ export interface RoutedWorkspaceProps {
 
 export function RoutedWorkspace({ route, resolver, navigation, children }: RoutedWorkspaceProps) {
   const [resolvedRouteKey, setResolvedRouteKey] = useState<string | null>(null);
+  const [failedRouteKey, setFailedRouteKey] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
+    queueMicrotask(() => {
+      if (current) setFailedRouteKey(null);
+    });
 
     const restoreParent = (href: "/watchlist" | "/portfolio", notice: string | null) => {
       if (!current) return;
       navigation.replace(href);
       if (notice !== null) navigation.announce(notice);
-      window.setTimeout(() => navigation.focusWorkspaceHeading(), 0);
+      navigation.requestFallbackFocus(href);
     };
 
     const fallback = getWorkspaceFallback(route);
@@ -64,8 +72,7 @@ export function RoutedWorkspace({ route, resolver, navigation, children }: Route
         },
         () => {
           if (!current) return;
-          const assetFallback = getWorkspaceFallback(route);
-          if (assetFallback !== null) restoreParent(assetFallback.href, assetFallback.notice);
+          setFailedRouteKey(`asset:${route.assetId}`);
         },
       );
     } else if (route.kind === "position") {
@@ -83,10 +90,7 @@ export function RoutedWorkspace({ route, resolver, navigation, children }: Route
         },
         () => {
           if (!current) return;
-          const positionFallback = getWorkspaceFallback(route);
-          if (positionFallback !== null) {
-            restoreParent(positionFallback.href, positionFallback.notice);
-          }
+          setFailedRouteKey(`position:${route.assetId}`);
         },
       );
     }
@@ -94,7 +98,7 @@ export function RoutedWorkspace({ route, resolver, navigation, children }: Route
     return () => {
       current = false;
     };
-  }, [navigation, resolver, route]);
+  }, [attempt, navigation, resolver, route]);
 
   if (route.kind === "entry" || route.kind === "invalid") return null;
   const currentRouteKey =
@@ -103,6 +107,15 @@ export function RoutedWorkspace({ route, resolver, navigation, children }: Route
       : route.kind === "position"
         ? `position:${route.assetId}`
         : null;
+  if (currentRouteKey !== null && failedRouteKey === currentRouteKey) {
+    return (
+      <section role="region" aria-label="Workspace read error">
+        <h1>Local workspace temporarily unavailable</h1>
+        <p>The selected context could not be read. No unavailable value was replaced with zero.</p>
+        <Button onClick={() => setAttempt((current) => current + 1)}>Try again</Button>
+      </section>
+    );
+  }
   if (currentRouteKey !== null && resolvedRouteKey !== currentRouteKey) {
     return <p role="status">Opening workspace…</p>;
   }

@@ -7,6 +7,7 @@ import { useSWRConfig } from "swr";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form-controls";
+import { requestGuardedWorkspaceNavigation } from "@/components/workspace/dirty-navigation-provider";
 import { getApi, mutateApi } from "@/lib/client/api";
 import type {
   AssetDto,
@@ -96,7 +97,7 @@ export function GlobalAssetSearch({
       setQuery("");
       setResults([]);
       setSearchContext(null);
-      router.push(`/watchlist/${assetId}`);
+      requestGuardedWorkspaceNavigation(`/watchlist/${assetId}`, (href) => router.push(href));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The asset could not be opened.");
     } finally {

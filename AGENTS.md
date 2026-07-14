@@ -1,7 +1,7 @@
 # Repository Agent Instructions
 
 <!-- SPECKIT START -->
-**Active feature plan**: [`specs/006-repair-desktop-workflows/plan.md`](specs/006-repair-desktop-workflows/plan.md)
+**Active feature plan**: [`specs/007-unify-market-workspaces/plan.md`](specs/007-unify-market-workspaces/plan.md)
 
 ## Delivery workflow: use the smallest safe path
 
