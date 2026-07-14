@@ -14,17 +14,21 @@ import { useLedger } from "@/features/ledger/use-ledger";
 import { TargetsTable } from "@/features/planning/targets-table";
 import { ThesisPanel } from "@/features/planning/thesis-panel";
 import { usePositionPlan } from "@/features/planning/use-position-plan";
+import { usePreferences } from "@/features/preferences/use-preferences";
 import { useAssetResearch } from "@/features/research/use-asset-research";
+import { formatQuantity } from "@/lib/presentation/numbers";
 
 import { PositionRail } from "./position-rail";
 import styles from "./position-workspace.module.css";
 import { usePosition } from "./use-position";
 
 export function PositionWorkspace({ assetId }: Readonly<{ assetId: string }>) {
-  const position = usePosition(assetId);
+  const preferences = usePreferences();
+  const selectedRefreshSeconds = preferences.data?.selectedRefreshSeconds;
+  const position = usePosition(assetId, selectedRefreshSeconds);
   const ledger = useLedger(assetId, { onChanged: position.invalidateProjections });
   const plan = usePositionPlan(assetId);
-  const research = useAssetResearch(assetId);
+  const research = useAssetResearch(assetId, selectedRefreshSeconds);
   const quoteCache = position.data?.position.quote.cache;
   useProviderStatusReport(
     `position:${assetId}`,
@@ -69,12 +73,17 @@ export function PositionWorkspace({ assetId }: Readonly<{ assetId: string }>) {
       <section className={styles.metrics} role="region" aria-label="Position metrics">
         <div>
           <span>Quantity</span>
-          <strong>{current.quantity}</strong>
+          <strong>{formatQuantity(current.quantity)}</strong>
         </div>
         <div>
           <span>Average cost</span>
           <strong>
-            <MoneyValue value={current.averageUnitCost} currency={current.currency} />
+            <MoneyValue
+              value={current.averageUnitCost}
+              currency={current.currency}
+              kind="price"
+              assetType={current.asset.assetType}
+            />
           </strong>
         </div>
         <div>
@@ -91,7 +100,7 @@ export function PositionWorkspace({ assetId }: Readonly<{ assetId: string }>) {
         </div>
         <div>
           <span>Unrealized result</span>
-          <strong>
+          <strong className={styles.resultValue}>
             <ChangeValue
               value={current.unrealizedResult}
               percent={current.unrealizedResultPercent}
@@ -101,8 +110,14 @@ export function PositionWorkspace({ assetId }: Readonly<{ assetId: string }>) {
         </div>
         <div>
           <span>Realized result</span>
-          <strong>
-            <MoneyValue value={current.realizedResult} currency={current.currency} />
+          <strong className={styles.resultValue}>
+            <ChangeValue value={current.realizedResult} currency={current.currency} />
+          </strong>
+        </div>
+        <div>
+          <span>Daily movement</span>
+          <strong className={styles.resultValue}>
+            <ChangeValue value={current.dailyMovement} currency={current.currency} />
           </strong>
         </div>
       </section>

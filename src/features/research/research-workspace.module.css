@@ -119,7 +119,7 @@
 
 .chartPanel,
 .facts,
-.evidence > section {
+.evidenceColumn > section {
   min-width: 0;
   padding: 12px;
   border: 1px solid var(--border);
@@ -160,6 +160,73 @@
   align-items: start;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+.evidenceColumn {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 12px;
+}
+
+.chartValues {
+  margin-block-start: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.chartValues summary {
+  width: fit-content;
+  padding-block: 9px 4px;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: var(--font-meta);
+  font-weight: 700;
+}
+
+.chartValues summary:hover,
+.chartValues summary:focus-visible {
+  color: var(--accent);
+}
+
+.chartValuesRegion {
+  max-height: 300px;
+  margin-block-start: 5px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.chartValuesRegion table {
+  width: 100%;
+  min-width: 650px;
+  border-spacing: 0;
+  border-collapse: collapse;
+  font-size: var(--font-table);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.chartValuesRegion caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.chartValuesRegion th,
+.chartValuesRegion td {
+  padding: 5px 8px;
+  border-block-end: 1px solid var(--border);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.chartValuesRegion th:first-child,
+.chartValuesRegion td:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+  text-align: start;
 }
 
 .panelContents {

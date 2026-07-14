@@ -1,7 +1,7 @@
 # Repository Agent Instructions
 
 <!-- SPECKIT START -->
-**Active feature plan**: [`specs/005-simplify-tests-rebrand/plan.md`](specs/005-simplify-tests-rebrand/plan.md)
+**Active feature plan**: [`specs/006-repair-desktop-workflows/plan.md`](specs/006-repair-desktop-workflows/plan.md)
 
 ## Delivery workflow: use the smallest safe path
 
@@ -79,6 +79,13 @@ safe verification; otherwise report it separately.
   `docs/regression-test.md` is a release/manual checklist, not a mandatory
   per-change ritual and not a substitute for automated financial, data, or
   security tests.
+- A production build does not verify the Turbopack development path. When a
+  change adds or moves a client-side dependency, changes shared client/server
+  imports or runtime configuration, or otherwise affects the Next.js module
+  graph, run an actual development-server smoke against the affected page. Use
+  `npm run test:runtime` when its watchlist flow owns the risk; otherwise start
+  the loopback dev server on an isolated port, request the affected page and
+  APIs, inspect browser/server errors, and shut it down.
 - Run a production build when build/server boundaries changed or as a full
   gate. Run database checks for schema/migration work. Run dependency audits
   when dependencies or lockfiles changed and for a release/security review.
@@ -89,6 +96,29 @@ safe verification; otherwise report it separately.
   only edits.
 - Never hide a failed relevant check. Fix an in-scope cause and rerun the
   affected check; if the cause is unrelated, report it without expanding scope.
+- Treat commands that spawn process trees (`next build`, `next dev`, and the
+  Playwright wrappers) as still running until their owning process exits. Do not
+  give them an intentionally short command timeout, and do not start a second
+  build or dev server against the same `.next` directory after a timeout or
+  interruption. Wait on a yielded command instead of launching a replacement.
+- Before process-spawning work, capture a baseline of relevant Windows process
+  IDs, command lines, and listeners. After any interrupted command, compare
+  against that baseline before retrying. Stop every process tree added by the
+  agent's work once it is no longer needed, including repository servers,
+  build/browser workers, and MCP/REPL/tooling workers spawned by agent tool use.
+  Preserve processes that predated the task, a server the user started, and the
+  minimum host process required to finish the active response; never classify a
+  process as shared or unrelated from its generic executable name alone.
+- Do not start a replacement while an added process tree is still exiting. If no
+  repository process remains and a Turbopack panic identifies inconsistent
+  generated state, removing only the workspace `.next` directory is an
+  acceptable recovery before one clean retry.
+- Before handoff, repeat the process/listener inventory and reconcile it to the
+  baseline. Agent-started servers, build workers, browser workers, temporary
+  listeners, and no-longer-needed tool workers MUST have exited. Report any
+  process that must remain for the active response, and do not claim cleanup is
+  complete merely because the remaining executable is tooling rather than the
+  application.
 
 `speckit-taskstoissues`, deployment, publishing, paid-resource creation,
 credential rotation, destructive data operations, and commits remain outside

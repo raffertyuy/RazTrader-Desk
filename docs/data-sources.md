@@ -126,6 +126,29 @@ The normalizer rejects malformed/non-finite decimals rather than repairing them.
 require complete, internally consistent OHLC values, are ordered and deduplicated, and keep gaps
 explicit.
 
+Display formatting never changes those authoritative decimal strings. The desktop presentation
+uses these bounded conventions:
+
+- currency totals, gains/losses, fees, and cost bases use at most two decimal places;
+- percentages use two decimal places and valuation ratios use at most two;
+- US security prices use two decimals at or above USD 1 and retain four below USD 1;
+- Singapore security prices retain up to three decimals because SGX bid sizes can be as small as
+  SGD 0.001;
+- FX quotes and conversion rates use four decimals; and
+- share quantities retain up to four decimals while counts and volumes render as grouped whole
+  numbers.
+
+These choices follow the current [SEC pricing-increment rule](https://www.sec.gov/newsroom/speeches-statements/atkins-statement-minimum-pricing-increments-access-fee-caps-061126),
+the [SGX minimum-bid-size rules](https://rulebook.sgx.com/rulebook/83-orders), and the conventional
+fourth-decimal FX pip described by
+[CME Group](https://www.cmegroup.com/education/files/understanding-fx-futures.pdf). Currency totals
+follow the currency-decimal model in
+[Unicode CLDR](https://unicode.org/cldr/charts/49/supplemental/detailed_territory_currency_information.html).
+
+`RAZ_DEFAULT_TIMEZONE` initializes a new or untouched local profile and defaults to
+`Asia/Singapore` (UTC+8 year-round). A timezone saved in Settings takes precedence. All persisted
+and API timestamps remain canonical UTC instants; only their visible rendering is localized.
+
 For a conversion from `AAA` to `BBB`, the application requests `AAABBB=X` first. If unavailable,
 it may request `BBBAAA=X` and derive the exact reciprocal while labeling the direction and
 original source symbol. Same-currency conversion is the identity rate `1` and requires no

@@ -1,5 +1,9 @@
 import { portableIdSchema } from "@/domain/shared/schemas";
-import { errorResponse, successResponse } from "@/lib/api/responses";
+import {
+  type WatchlistMembershipRevisionSnapshot,
+  watchlistMembershipRevision,
+} from "@/application/services/watchlist-service";
+import { createEtag, errorResponse, successResponse } from "@/lib/api/responses";
 import { assertSameOrigin, parseBoundedJson, parsePathValue } from "@/lib/security/requests";
 import { z } from "zod";
 
@@ -20,10 +24,10 @@ const reorderSchema = z.object({ assetIds: assetIdsSchema }).strict();
 const refreshSchema = z.object({ visibleAssetIds: assetIdsSchema.optional() }).strict();
 
 interface WatchlistHandlerService {
-  read(): unknown;
+  read(): WatchlistMembershipRevisionSnapshot;
   add(assetId: string): { readonly item: unknown; readonly created: boolean };
   remove(assetId: string): boolean;
-  reorder(assetIds: readonly string[]): unknown;
+  reorder(assetIds: readonly string[]): WatchlistMembershipRevisionSnapshot;
 }
 
 interface WatchlistRefreshService {
@@ -34,11 +38,17 @@ export function createWatchlistHandlers(dependencies: {
   readonly service: WatchlistHandlerService;
   readonly refreshService?: WatchlistRefreshService;
 }) {
+  const responseForSnapshot = (snapshot: WatchlistMembershipRevisionSnapshot): Response =>
+    successResponse(snapshot, {
+      etag: false,
+      headers: { etag: createEtag(watchlistMembershipRevision(snapshot)) },
+    });
+
   return {
     get: async (_request: Request): Promise<Response> => {
       try {
         void _request;
-        return successResponse(await dependencies.service.read());
+        return responseForSnapshot(await dependencies.service.read());
       } catch (error) {
         return errorResponse(error);
       }
@@ -59,7 +69,7 @@ export function createWatchlistHandlers(dependencies: {
       try {
         assertSameOrigin(request);
         const parsedAssetId = parsePathValue(assetId, portableIdSchema);
-        assertIfMatch(request, await dependencies.service.read());
+        assertIfMatch(request, watchlistMembershipRevision(await dependencies.service.read()));
         await dependencies.service.remove(parsedAssetId);
         return noContentResponse();
       } catch (error) {
@@ -70,9 +80,9 @@ export function createWatchlistHandlers(dependencies: {
     reorder: async (request: Request): Promise<Response> => {
       try {
         assertSameOrigin(request);
-        assertIfMatch(request, await dependencies.service.read());
+        assertIfMatch(request, watchlistMembershipRevision(await dependencies.service.read()));
         const input = await parseBoundedJson(request, reorderSchema, 64 * 1_024);
-        return successResponse(await dependencies.service.reorder(input.assetIds));
+        return responseForSnapshot(await dependencies.service.reorder(input.assetIds));
       } catch (error) {
         return errorResponse(error);
       }

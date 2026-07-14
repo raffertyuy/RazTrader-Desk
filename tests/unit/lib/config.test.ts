@@ -14,10 +14,18 @@ describe("runtime configuration", () => {
     expect(config.dataDirectory).toBe(resolve(cwd, ".data"));
     expect(config.databasePath).toBe(resolve(cwd, ".data", "raz-trader.sqlite"));
     expect(config.fixtureData).toBe(false);
+    expect(config.defaultTimezone).toBe("Asia/Singapore");
   });
 
   it("rejects unknown provider modes", () => {
     expect(() => loadConfig({ RAZ_MARKET_DATA_MODE: "demo" })).toThrow(ConfigError);
+  });
+
+  it("accepts an IANA default timezone and rejects fixed-offset abbreviations", () => {
+    expect(loadConfig({ RAZ_DEFAULT_TIMEZONE: "America/New_York" }).defaultTimezone).toBe(
+      "America/New_York",
+    );
+    expect(() => loadConfig({ RAZ_DEFAULT_TIMEZONE: "UTC+8" })).toThrow(ConfigError);
   });
 
   it("fails closed when fixture mode lacks the explicit test guard", () => {

@@ -92,6 +92,7 @@ export interface AssetSearchDto {
 }
 
 export interface ResolveAssetRequestDto {
+  readonly query: string;
   readonly provider: MarketDataProvider;
   readonly providerSymbol: string;
   readonly displaySymbol: string;
@@ -124,6 +125,7 @@ export interface QuoteDto {
 export type QuoteSectionDto = MarketDataSectionDto<QuoteDto>;
 
 export interface WatchlistItemDto {
+  readonly membershipId: string;
   readonly asset: AssetDto;
   readonly order: number;
   readonly addedAt: string;

@@ -66,18 +66,37 @@
   min-width: 0;
   align-items: baseline;
   gap: 7px;
+  overflow: hidden;
   color: var(--text);
   text-decoration: none;
 }
 
+.identity strong {
+  flex: 0 0 auto;
+}
+
 .identity span {
-  max-width: 210px;
+  min-width: 0;
+  max-width: none;
+  flex: 1;
   overflow: hidden;
   color: var(--text-muted);
   font-size: var(--font-meta);
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.dataStatus {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.dataStatus .dataStatusContent {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .gain {

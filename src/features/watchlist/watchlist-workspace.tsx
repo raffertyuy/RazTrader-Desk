@@ -9,6 +9,7 @@ import {
   providerStatusFromCaches,
   useProviderStatusReport,
 } from "@/features/market-data/presentation-context";
+import { usePreferences } from "@/features/preferences/use-preferences";
 import type { WatchlistItemDto } from "@/lib/client/contracts/market-data";
 
 import { useWatchlist } from "./use-watchlist";
@@ -19,13 +20,15 @@ import styles from "./watchlist-workspace.module.css";
 type BusyOperation = "refresh" | "reorder" | `remove:${string}` | null;
 
 export function WatchlistWorkspace() {
-  const watchlist = useWatchlist();
+  const preferences = usePreferences();
+  const watchlist = useWatchlist(preferences.data?.watchlistRefreshSeconds);
   const [sort, setSort] = useState<DataTableSort>({ columnId: "manual", direction: "ascending" });
   const [busyOperation, setBusyOperation] = useState<BusyOperation>(null);
   const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [operationError, setOperationError] = useState<string | null>(null);
   const inspectTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const reorderLockRef = useRef(false);
 
   const manualRows = useMemo(() => watchlist.data?.items ?? [], [watchlist.data?.items]);
   const providerStatus = providerStatusFromCaches(manualRows.map((item) => item.quote.cache));
@@ -60,13 +63,26 @@ export function WatchlistWorkspace() {
     }
   };
 
-  const move = (row: WatchlistItemDto, offset: -1 | 1) => {
+  const move = async (row: WatchlistItemDto, offset: -1 | 1): Promise<void> => {
+    if (reorderLockRef.current) return;
     const manual = [...manualRows];
     const currentIndex = manual.findIndex((item) => item.asset.id === row.asset.id);
     const targetIndex = currentIndex + offset;
     if (currentIndex < 0 || targetIndex < 0 || targetIndex >= manual.length) return;
     [manual[currentIndex], manual[targetIndex]] = [manual[targetIndex]!, manual[currentIndex]!];
-    void run("reorder", () => watchlist.reorder(manual.map((item) => item.asset.id)), "");
+    reorderLockRef.current = true;
+    setBusyOperation("reorder");
+    setMessage("");
+    setOperationError(null);
+    try {
+      await watchlist.reorder(manual.map((item) => item.asset.id));
+    } catch (caught) {
+      setOperationError(caught instanceof Error ? caught.message : "The Watchlist move failed.");
+      throw caught;
+    } finally {
+      reorderLockRef.current = false;
+      setBusyOperation(null);
+    }
   };
 
   const tableStatus: DataTableStatus | undefined =
@@ -100,6 +116,15 @@ export function WatchlistWorkspace() {
           <span>Compare native values with source, session, and freshness intact.</span>
         </div>
         <div className={styles.toolbar} aria-label="Watchlist controls">
+          {sort.columnId === "manual" ? null : (
+            <Button
+              variant="quiet"
+              disabled={busyOperation !== null}
+              onClick={() => setSort({ columnId: "manual", direction: "ascending" })}
+            >
+              Manual order
+            </Button>
+          )}
           <Button
             variant="primary"
             onClick={() => window.dispatchEvent(new Event("raz:open-asset-search"))}
@@ -124,6 +149,7 @@ export function WatchlistWorkspace() {
             sort={sort}
             status={tableStatus}
             removingAssetId={removingAssetId}
+            reorderPending={busyOperation === "reorder"}
             onSortChange={setSort}
             onMove={move}
             onInspect={(row, trigger) => {

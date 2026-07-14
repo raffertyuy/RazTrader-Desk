@@ -26,6 +26,18 @@ test("the active runtime serves the workspace with its environment-specific secu
   expect(policy).toContain("worker-src 'none'");
   expect(policy).toContain("manifest-src 'none'");
 
+  const navigation = page.getByRole("navigation", { name: "Primary workspace" });
+  await expect(navigation.getByRole("link", { name: "Watchlist" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(navigation.getByRole("link", { name: "Portfolio" })).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "Import" })).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    "the supported desktop viewport must not gain page-level horizontal overflow",
+  ).toBe(true);
+
   if (process.env.RAZ_E2E_PRODUCTION === "true") {
     expect(policy).not.toContain(developmentEvalToken);
   } else {

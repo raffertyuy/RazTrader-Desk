@@ -45,6 +45,7 @@ const searchSchema = z
 
 const resolveSchema = z
   .object({
+    query: z.string().trim().min(1).max(100),
     provider: z.enum(["YAHOO", "FIXTURE"]),
     providerSymbol: z
       .string()
@@ -86,6 +87,7 @@ export interface AssetHandlerDependencies {
     MarketWorkspaceService,
     | "searchAssets"
     | "resolveAsset"
+    | "enrichAsset"
     | "getAssetDetail"
     | "getChart"
     | "getNews"
@@ -187,6 +189,7 @@ export function createAssetRefreshHandler(
           ? { sections: undefined }
           : await parseBoundedJson(request, refreshSchema);
       const sections = input.sections ?? refreshSections;
+      await dependencies.service.enrichAsset(assetId);
       const outcomes = await dependencies.service.refreshAssetSections(assetId, sections);
       return successResponse({ outcomes }, { etag: false });
     } catch (error) {

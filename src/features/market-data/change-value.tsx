@@ -1,4 +1,5 @@
-import type { DecimalString } from "@/lib/client/contracts/market-data";
+import type { AssetType, DecimalString } from "@/lib/client/contracts/market-data";
+import { formatMoney, formatPercent, formatPrice } from "@/lib/presentation/numbers";
 
 import styles from "./market-data-values.module.css";
 import { MissingValue, type MissingValueKind } from "./money-value";
@@ -23,11 +24,13 @@ export function changeDirection(value: DecimalString): ChangeDirection {
 }
 
 export interface ChangeValueProps {
-  /** Exact provider/domain decimal. It is intentionally never parsed or rounded here. */
+  /** Exact provider/domain decimal. Rounding is display-only. */
   readonly value: DecimalString | null | undefined;
   /** `undefined` omits percent; `null` communicates that the requested percent is unavailable. */
   readonly percent?: DecimalString | null;
   readonly currency?: string;
+  readonly kind?: "money" | "price";
+  readonly assetType?: AssetType;
   readonly missing?: MissingValueKind;
 }
 
@@ -35,6 +38,8 @@ export function ChangeValue({
   value,
   percent,
   currency,
+  kind = "money",
+  assetType,
   missing = "unavailable",
 }: ChangeValueProps) {
   if (value === null || value === undefined) {
@@ -43,6 +48,8 @@ export function ChangeValue({
 
   const direction = changeDirection(value);
   const presentation = directionPresentation[direction];
+  const formattedValue =
+    kind === "price" ? formatPrice(value, { assetType, currency }) : formatMoney(value);
 
   return (
     <span className={`${styles.change} ${styles[direction]}`}>
@@ -51,13 +58,17 @@ export function ChangeValue({
       </span>{" "}
       <span className={styles.directionLabel}>{presentation.label}</span>{" "}
       <span className={styles.changeAmount}>
-        {value}
+        {formattedValue}
         {currency === undefined ? null : ` ${currency}`}
       </span>
       {percent === undefined ? null : (
         <span className={styles.percent}>
           {" ("}
-          {percent === null ? <MissingValue label="Percent unavailable" /> : `${percent}%`}
+          {percent === null ? (
+            <MissingValue label="Percent unavailable" />
+          ) : (
+            `${formatPercent(percent)}%`
+          )}
           {")"}
         </span>
       )}

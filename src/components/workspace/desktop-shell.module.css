@@ -4,7 +4,7 @@
   height: 100vh;
   min-width: 1280px;
   min-height: 720px;
-  grid-template-columns: var(--workspace-rail) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--workspace-command) minmax(0, 1fr) var(--workspace-status);
   overflow: hidden;
   background: var(--canvas);
@@ -14,7 +14,7 @@
   position: fixed;
   z-index: 120;
   top: 8px;
-  left: calc(var(--workspace-rail) + 8px);
+  left: 8px;
   padding: 7px 10px;
   border-radius: var(--radius-sm);
   background: var(--surface-raised);
@@ -26,20 +26,27 @@
   transform: translateY(0);
 }
 
+.topBar {
+  display: flex;
+  min-width: 0;
+  align-items: stretch;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
 .navigation {
   display: flex;
   min-width: 0;
-  grid-row: 1 / -1;
-  flex-direction: column;
-  padding: 14px 10px 10px;
+  align-items: center;
+  gap: 14px;
+  padding-inline: var(--workspace-inset) 8px;
   overflow: hidden;
-  background: var(--shell);
-  color: var(--shell-text);
+  color: var(--text);
 }
 
 .brand {
   display: flex;
-  height: 48px;
+  height: var(--workspace-command);
   align-items: center;
   gap: 10px;
   padding-inline: 8px;
@@ -71,61 +78,53 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  color: var(--shell-muted);
+  color: var(--text-muted);
   font-size: 0.6875rem;
 }
 
 .primaryLinks {
-  display: grid;
+  display: flex;
+  align-self: stretch;
   gap: 3px;
-  margin-block-start: 20px;
 }
 
 .primaryLinks a {
   display: flex;
-  min-height: 38px;
+  min-height: 100%;
   align-items: center;
   gap: 10px;
   padding-inline: 10px;
-  border-inline-start: 2px solid transparent;
-  border-radius: var(--radius-sm);
-  color: var(--shell-muted);
+  border-block-end: 2px solid transparent;
+  color: var(--text-muted);
   font-size: var(--font-action);
   font-weight: 600;
   text-decoration: none;
 }
 
 .primaryLinks a:hover {
-  background: var(--shell-raised);
-  color: var(--shell-text);
+  background: var(--surface-subtle);
+  color: var(--text);
 }
 
 .primaryLinks a[aria-current="page"] {
-  border-inline-start-color: var(--accent);
-  background: var(--shell-raised);
-  color: var(--shell-text);
-}
-
-.localNote {
-  margin: auto 8px 2px;
-  color: var(--shell-muted);
-  font-size: 0.6875rem;
-  line-height: 1.35;
+  border-block-end-color: var(--accent);
+  background: var(--surface-subtle);
+  color: var(--text);
 }
 
 .commandBar {
   display: flex;
+  flex: 1;
   min-width: 0;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
-  padding-inline: var(--workspace-inset);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  padding-inline: 8px var(--workspace-inset);
 }
 
 .searchCommand {
   display: flex;
-  width: min(420px, 42vw);
+  width: min(380px, 32vw);
   min-height: var(--control-height);
   align-items: center;
   gap: 8px;

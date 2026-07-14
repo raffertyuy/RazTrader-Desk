@@ -14,6 +14,7 @@ import type {
   LedgerEventType,
   LedgerMutationRequestDto,
 } from "@/lib/client/contracts/portfolio";
+import { formatMoney, formatQuantity } from "@/lib/presentation/numbers";
 
 import styles from "./ledger.module.css";
 import { toLedgerFailure, type LedgerController, type LedgerFailure } from "./use-ledger";
@@ -276,8 +277,8 @@ export function LedgerEventDrawer({
         <div className={styles.drawerContext}>
           <strong>Current position context</strong>
           <span>
-            {asset.displaySymbol} · {position.quantity} units · {position.costBasis}{" "}
-            {position.currency} basis
+            {asset.displaySymbol} · {formatQuantity(position.quantity)} units ·{" "}
+            {formatMoney(position.costBasis)} {position.currency} basis
           </span>
           <small>
             Current position is context only. Quantity, basis, and results are never edited here.

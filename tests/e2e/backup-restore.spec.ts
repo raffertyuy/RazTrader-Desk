@@ -84,7 +84,7 @@ test("invalid restore is rejected before a focused whole-dataset replacement", a
 }, testInfo) => {
   test.skip(
     testInfo.project.name !== "desktop-chromium",
-    "The canonical desktop restore flow runs once at 1440x900.",
+    "The canonical desktop restore flow runs once at the supported 1280x720 viewport.",
   );
   await installFunctionalAppRoutes(page);
   const previewBodies: string[] = [];

@@ -49,7 +49,7 @@ export default defineConfig({
       testMatch: runtimeSecurityTests,
       use: {
         ...devices["Desktop Chrome"],
-        viewport: { width: 1440, height: 900 },
+        viewport: { width: 1280, height: 720 },
         deviceScaleFactor: 1,
         hasTouch: false,
         isMobile: false,
@@ -62,7 +62,7 @@ export default defineConfig({
       name: "desktop-chromium",
       use: {
         ...devices["Desktop Chrome"],
-        viewport: { width: 1440, height: 900 },
+        viewport: { width: 1280, height: 720 },
         deviceScaleFactor: 1,
         hasTouch: false,
         isMobile: false,

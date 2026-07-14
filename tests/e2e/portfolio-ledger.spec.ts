@@ -13,7 +13,7 @@ import {
 function requireDesktopReferenceProject(testInfo: TestInfo): void {
   test.skip(
     testInfo.project.name !== "desktop-chromium",
-    "The canonical ledger workflow runs once in desktop Chromium at 1440x900.",
+    "The canonical ledger workflow runs once in desktop Chromium at the supported 1280x720 viewport.",
   );
 }
 
@@ -45,7 +45,9 @@ async function openRecordDrawer(page: Page) {
   await opener.click();
   const drawer = page.getByRole("dialog", { name: "Record ledger event" });
   await expect(drawer).toBeVisible();
-  await expect(drawer.getByText(/MSFT.*10 units.*4000 USD basis/i)).toBeVisible();
+  await expect(
+    drawer.getByText("MSFT · 10 units · 4,000 USD basis", { exact: true }),
+  ).toBeVisible();
   await expect(drawer.getByLabel("Quantity")).toBeFocused();
   return { opener, drawer };
 }
@@ -75,10 +77,12 @@ test("create, edit, and confirmed delete preserve exact strings, audit arithmeti
   await expect(createdRow).toContainText("2");
   await expect(createdRow).toContainText("BUY");
   const createdAudit = page.getByRole("region", { name: "Audit after event 2" });
-  await expect(createdAudit.getByText("12.500000000000000001", { exact: true })).toBeVisible();
-  await expect(
-    createdAudit.getByText("5126.562500000000000479625000000000000009 USD", { exact: true }),
-  ).toBeVisible();
+  await expect(createdAudit.getByText("12.5", { exact: true })).toBeVisible();
+  await expect(createdAudit.getByText("5,126.56 USD", { exact: true })).toBeVisible();
+  expect(fixture.ledgerEvents()[1]?.audit).toMatchObject({
+    quantityAfter: "12.500000000000000001",
+    costBasisAfter: "5126.562500000000000479625000000000000009",
+  });
 
   const editButton = createdRow.getByRole("button", { name: "Edit buy event 2" });
   await editButton.click();
@@ -98,8 +102,12 @@ test("create, edit, and confirmed delete preserve exact strings, audit arithmeti
   await expect(
     page
       .getByRole("region", { name: "Audit after event 2" })
-      .getByText("5354.25 USD", { exact: true }),
+      .getByText("5,354.25 USD", { exact: true }),
   ).toBeVisible();
+  expect(fixture.ledgerEvents()[1]?.audit).toMatchObject({
+    quantityAfter: "13",
+    costBasisAfter: "5354.25",
+  });
 
   const deleteButton = ledgerTable(page).getByRole("button", { name: "Delete buy event 2" });
   await deleteButton.click();
@@ -191,7 +199,7 @@ test("oversell rejection preserves the exact draft and leaves the ledger project
   await expect(
     page
       .getByRole("region", { name: "Audit after event 1" })
-      .getByText("4000 USD", { exact: true }),
+      .getByText("4,000 USD", { exact: true }),
   ).toBeVisible();
 
   expect(problems.consoleErrors).toEqual([expect.stringContaining("422 (Unprocessable Entity)")]);
@@ -222,8 +230,13 @@ test("a confirmed snapshot reset adds an audit baseline without erasing earlier 
   await expect(page.getByText("Confirmed inventory baseline", { exact: true })).toBeVisible();
   const resetAudit = page.getByRole("region", { name: "Audit after event 2" });
   await expect(resetAudit.getByText("8.125", { exact: true })).toBeVisible();
-  await expect(resetAudit.getByText("3457.1875 USD", { exact: true })).toBeVisible();
+  await expect(resetAudit.getByText("3,457.19 USD", { exact: true })).toBeVisible();
   await expect(resetAudit.getByText("425.5 USD", { exact: true })).toBeVisible();
+  expect(fixture.ledgerEvents()[1]?.audit).toMatchObject({
+    quantityAfter: "8.125",
+    costBasisAfter: "3457.1875",
+    averageCostAfter: "425.5",
+  });
   expect(fixture.ledgerEvents()).toHaveLength(2);
 
   const request = fixture.requests.find(

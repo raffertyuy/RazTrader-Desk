@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useMarketDataPresentation } from "@/features/market-data/presentation-context";
 import { ClientApiError, mutateApi } from "@/lib/client/api";
 import type {
   ConfirmImportRequestDto,
@@ -21,13 +22,11 @@ export interface ImportSourceDraft {
   readonly timezone: string;
 }
 
-const initialTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Singapore";
-
-const initialSource = (): ImportSourceDraft => ({
+const initialSource = (timezone = "Asia/Singapore"): ImportSourceDraft => ({
   csvText: "",
   fileName: null,
   mode: "ADD_NEW_ONLY",
-  timezone: initialTimezone(),
+  timezone,
 });
 
 function publicFailure(caught: unknown, fallback: string): string {
@@ -35,6 +34,7 @@ function publicFailure(caught: unknown, fallback: string): string {
 }
 
 export function useImportWorkflow() {
+  const { timezone: preferredTimezone } = useMarketDataPresentation();
   const [stage, setStage] = useState<ImportStage>("SOURCE");
   const [source, setSource] = useState<ImportSourceDraft>(initialSource);
   const [preview, setPreview] = useState<ImportPreviewDto | null>(null);
@@ -43,6 +43,13 @@ export function useImportWorkflow() {
   const [busy, setBusy] = useState<ImportBusyState>(null);
   const [error, setError] = useState<string | null>(null);
   const mutationInFlight = useRef(false);
+  const timezoneEdited = useRef(false);
+
+  useEffect(() => {
+    if (!timezoneEdited.current) {
+      setSource((current) => ({ ...current, timezone: preferredTimezone }));
+    }
+  }, [preferredTimezone]);
 
   const clearDerivedState = useCallback(() => {
     setPreview(null);
@@ -70,6 +77,7 @@ export function useImportWorkflow() {
 
   const setTimezone = useCallback(
     (timezone: string) => {
+      timezoneEdited.current = true;
       setSource((current) => ({ ...current, timezone }));
       clearDerivedState();
     },
@@ -177,14 +185,15 @@ export function useImportWorkflow() {
 
   const reset = useCallback(() => {
     if (mutationInFlight.current) return;
-    setSource(initialSource());
+    timezoneEdited.current = false;
+    setSource(initialSource(preferredTimezone));
     setPreview(null);
     setResult(null);
     setResetConfirmed(false);
     setBusy(null);
     setError(null);
     setStage("SOURCE");
-  }, []);
+  }, [preferredTimezone]);
 
   return {
     stage,

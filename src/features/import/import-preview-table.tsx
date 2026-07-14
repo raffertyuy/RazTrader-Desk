@@ -9,6 +9,8 @@ import type {
 } from "@/lib/client/contracts/imports";
 
 import type { ImportWorkflowController } from "./use-import-workflow";
+import { formattedTimestamp } from "@/features/market-data/provenance";
+import { formatPrice, formatQuantity } from "@/lib/presentation/numbers";
 import styles from "./import-workspace.module.css";
 
 function originLabel(origin: ImportValueOrigin): string {
@@ -110,8 +112,12 @@ export function ImportPreviewTable({ workflow }: Readonly<{ workflow: ImportWork
                 <td title={issueSummary(row)}>{row.originalSymbol}</td>
                 <td>{value(row.canonicalSymbol)}</td>
                 <td>{assetTypeLabel(row.assetType)}</td>
-                <td>{value(row.shares)}</td>
-                <td>{value(row.averageCost)}</td>
+                <td>{row.shares === null ? value(null) : formatQuantity(row.shares)}</td>
+                <td>
+                  {row.averageCost === null
+                    ? value(null)
+                    : formatPrice(row.averageCost, { currency: row.currency ?? undefined })}
+                </td>
                 <td>
                   <span className={styles.provenanceValue}>
                     <span>{value(row.currency)}</span>
@@ -123,7 +129,7 @@ export function ImportPreviewTable({ workflow }: Readonly<{ workflow: ImportWork
                     <span>
                       {row.effectiveAt === null
                         ? "Set at confirmation"
-                        : new Date(row.effectiveAt).toLocaleString()}
+                        : formattedTimestamp(row.effectiveAt, workflow.source.timezone)}
                     </span>
                     <small>Date origin: {originLabel(row.effectiveAtOrigin)}</small>
                   </span>

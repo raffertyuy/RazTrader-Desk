@@ -102,13 +102,13 @@
 .aggregateMetrics {
   display: grid;
   min-width: 0;
-  grid-template-columns: repeat(5, minmax(142px, 1fr));
+  grid-template-columns: repeat(5, minmax(166px, 1fr));
   overflow: auto hidden;
 }
 
 .aggregateMetric {
   display: grid;
-  min-width: 142px;
+  min-width: 166px;
   align-content: center;
   gap: 3px;
   padding: 8px 10px;
@@ -131,6 +131,11 @@
   white-space: nowrap;
 }
 
+.resultMetric strong {
+  overflow: visible;
+  text-overflow: clip;
+}
+
 .currencyBreakdown {
   display: grid;
   min-width: 0;
@@ -151,8 +156,8 @@
 
 .nativeSubtotal {
   display: grid;
-  min-width: 470px;
-  grid-template-columns: 86px repeat(5, minmax(70px, 1fr));
+  min-width: 830px;
+  grid-template-columns: 100px repeat(5, minmax(142px, 1fr));
   align-items: center;
   padding: 7px 10px;
   border-inline-end: 1px solid var(--border);
@@ -189,6 +194,18 @@
   white-space: nowrap;
 }
 
+.nativeValue.resultValue {
+  display: grid;
+  align-items: initial;
+  gap: 1px;
+  white-space: normal;
+}
+
+.nativeValue.resultValue > span:last-child {
+  overflow: visible;
+  text-overflow: clip;
+}
+
 .conversion {
   display: flex;
   min-width: max-content;
@@ -215,7 +232,7 @@
 
 .identity strong,
 .identity span {
-  max-width: 210px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -227,8 +244,7 @@
   font-weight: 400;
 }
 
-.unrealizedValue,
-.freshness {
+.resultValue {
   display: inline-flex;
   min-width: 0;
   align-items: center;
@@ -236,12 +252,18 @@
   white-space: nowrap;
 }
 
-.freshness {
-  max-width: 430px;
+.freshness.freshness {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  align-items: initial;
+  gap: 1px 12px;
+  white-space: normal;
 }
 
-.freshness > span:first-child {
-  max-width: 340px;
+.freshness.freshness > span:first-child {
+  max-width: none;
   overflow: hidden;
   text-overflow: ellipsis;
 }

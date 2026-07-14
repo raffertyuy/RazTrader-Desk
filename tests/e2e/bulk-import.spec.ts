@@ -91,7 +91,7 @@ test("the dedicated desktop route previews and atomically confirms the exact sam
 }, testInfo) => {
   test.skip(
     testInfo.project.name !== "desktop-chromium",
-    "The canonical desktop import flow runs once at 1440x900.",
+    "The canonical desktop import flow runs once at the supported 1280x720 viewport.",
   );
   expect(sampleSha256).toBe(expectedSampleSha256);
   const fixture = await installFunctionalAppRoutes(page);
@@ -205,8 +205,15 @@ test("the dedicated desktop route previews and atomically confirms the exact sam
   await expect(result.getByText("Buy events").locator("..")).toContainText("0");
   await expect(result.getByText("Sell events").locator("..")).toContainText("0");
   await expect(result).toContainText(/snapshots do not (?:record|change) realized results/i);
-  await expect(result.getByRole("listitem").filter({ hasText: "USD" })).toContainText("137413.15");
-  await expect(result.getByRole("listitem").filter({ hasText: "SGD" })).toContainText("543.20");
+  await expect(
+    result
+      .getByRole("listitem")
+      .filter({ hasText: "USD" })
+      .getByText("137,413.15", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    result.getByRole("listitem").filter({ hasText: "SGD" }).getByText("543.2", { exact: true }),
+  ).toBeVisible();
 
   const confirm = importConfirmRequests(fixture)[0];
   expect(confirm?.body).toMatchObject({
@@ -226,7 +233,7 @@ test("safe re-import, reset acknowledgement, invalid rows, and reload remain exp
 }, testInfo) => {
   test.skip(
     testInfo.project.name !== "desktop-chromium",
-    "The canonical import decision matrix runs once at 1440x900.",
+    "The canonical import decision matrix runs once at the supported 1280x720 viewport.",
   );
   const fixture = await installFunctionalAppRoutes(page);
   const problems = monitorBrowserProblems(page);

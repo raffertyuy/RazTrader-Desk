@@ -6,13 +6,14 @@ import { Button } from "@/components/ui/button";
 import { SafeMarkdown } from "@/components/ui/safe-markdown";
 import { StatusBadge } from "@/components/ui/status-badge";
 import type { TargetDto, TargetInputDto, TargetStatus } from "@/lib/client/contracts/planning";
+import { formatPrice } from "@/lib/presentation/numbers";
 
 import { DeleteTargetDialog, TargetEditorDrawer } from "./planning-editors";
 import styles from "./planning.module.css";
 import type { PositionPlanController } from "./use-position-plan";
 
 function targetLabel(target: TargetDto): string {
-  return `${target.value} ${target.currency}`;
+  return `${formatPrice(target.value, { currency: target.currency })} ${target.currency}`;
 }
 
 function statusLabel(status: TargetStatus): string {

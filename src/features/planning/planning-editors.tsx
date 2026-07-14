@@ -13,6 +13,7 @@ import type {
   ThesisDto,
   ThesisInputDto,
 } from "@/lib/client/contracts/planning";
+import { formatPrice } from "@/lib/presentation/numbers";
 
 import { isVersionConflict } from "./use-position-plan";
 import styles from "./planning.module.css";
@@ -596,7 +597,7 @@ export function DeleteTargetDialog({
       <p>
         {target === null
           ? "No target is selected."
-          : `${target.value} ${target.currency} will be removed from personal planning.`}
+          : `${formatPrice(target.value, { currency: target.currency })} ${target.currency} will be removed from personal planning.`}
       </p>
     </Dialog>
   );

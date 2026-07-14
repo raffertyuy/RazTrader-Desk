@@ -1,12 +1,14 @@
 import { isAbsolute, resolve } from "node:path";
 
 import { z } from "zod";
+import { isIanaTimezone } from "@/lib/time";
 
 const rawEnvironmentSchema = z.object({
   RAZ_DATA_DIR: z.string().trim().min(1).optional(),
   DATABASE_URL: z.string().trim().min(1).optional(),
   RAZ_MARKET_DATA_MODE: z.enum(["yahoo", "offline", "fixture"]).optional(),
   RAZ_ENABLE_TEST_FIXTURES: z.enum(["true", "false"]).optional(),
+  RAZ_DEFAULT_TIMEZONE: z.string().trim().min(1).max(100).refine(isIanaTimezone).optional(),
 });
 
 export type MarketDataMode = "yahoo" | "offline" | "fixture";
@@ -18,6 +20,7 @@ export interface RuntimeConfig {
   readonly marketDataMode: MarketDataMode;
   readonly fixtureData: boolean;
   readonly providerLabel: string;
+  readonly defaultTimezone: string;
 }
 
 export class ConfigError extends Error {
@@ -85,6 +88,7 @@ export function loadConfig(
         : marketDataMode === "offline"
           ? "Offline (no provider requests)"
           : "Yahoo Finance (unofficial)",
+    defaultTimezone: parsed.data.RAZ_DEFAULT_TIMEZONE ?? "Asia/Singapore",
   };
 }
 
@@ -93,6 +97,7 @@ export function publicConfigDiagnostics(config: RuntimeConfig): Readonly<Record<
     marketDataMode: config.marketDataMode,
     fixtureData: config.fixtureData,
     providerLabel: config.providerLabel,
+    defaultTimezone: config.defaultTimezone,
     dataDirectoryConfigured: true,
     databaseConfigured: true,
   };

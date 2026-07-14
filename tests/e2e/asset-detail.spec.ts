@@ -46,6 +46,13 @@ test("routed asset research keeps its hierarchy, provenance, and refresh contrac
   await expect(quote.getByLabel("Retrieved: 2026-07-13T08:00:00.000Z")).toBeVisible();
   await expect(quote.getByLabel("Last success: 2026-07-13T08:00:00.000Z")).toBeVisible();
 
+  const chartValues = page.getByText(/Chart values \(\d+ latest observations\)/u);
+  await expect(chartValues.locator("xpath=..")).not.toHaveAttribute("open");
+  await chartValues.focus();
+  await chartValues.press("Enter");
+  await expect(chartValues.locator("xpath=..")).toHaveAttribute("open");
+  await expect(page.getByRole("region", { name: "Chart values table" })).toBeVisible();
+
   expect(
     fixture.requests.some(
       (request) =>

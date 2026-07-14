@@ -36,6 +36,7 @@ export interface WatchlistAssetPort {
 }
 
 export interface WatchlistItemDto {
+  readonly membershipId: string;
   readonly asset: AssetDto;
   readonly order: number;
   readonly addedAt: string;
@@ -46,6 +47,33 @@ export interface WatchlistSnapshotDto {
   readonly items: readonly WatchlistItemDto[];
   readonly version: number;
   readonly updatedAt: string;
+}
+
+export interface WatchlistMembershipRevisionItem {
+  readonly membershipId: string;
+  readonly assetId: string;
+  readonly order: number;
+  readonly addedAt: string;
+}
+
+export interface WatchlistMembershipRevisionSnapshot {
+  readonly items: readonly {
+    readonly membershipId: string;
+    readonly asset: { readonly id: string };
+    readonly order: number;
+    readonly addedAt: string;
+  }[];
+}
+
+export function watchlistMembershipRevision(
+  snapshot: WatchlistMembershipRevisionSnapshot,
+): readonly WatchlistMembershipRevisionItem[] {
+  return snapshot.items.map((item) => ({
+    membershipId: item.membershipId,
+    assetId: item.asset.id,
+    order: item.order,
+    addedAt: item.addedAt,
+  }));
 }
 
 export interface WatchlistServiceDependencies {
@@ -114,6 +142,7 @@ export class WatchlistService {
 
   private toItem(entry: WatchlistEntryRecord): WatchlistItemDto {
     return {
+      membershipId: entry.id,
       asset: toAssetDto(entry.asset),
       order: entry.sortOrder,
       addedAt: entry.createdAt,
@@ -135,7 +164,7 @@ export class WatchlistService {
     return {
       items,
       version: versionFromState(
-        items.map((item) => [item.asset.id, item.order, item.asset.version]),
+        entries.map((entry) => [entry.id, entry.assetId, entry.sortOrder, entry.createdAt]),
       ),
       updatedAt,
     };

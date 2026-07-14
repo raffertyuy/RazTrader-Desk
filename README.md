@@ -96,6 +96,7 @@ The defaults in `.env.example` are suitable for local use:
 ```dotenv
 RAZ_DATA_DIR=./.data
 DATABASE_URL=file:./.data/raz-trader.sqlite
+RAZ_DEFAULT_TIMEZONE=Asia/Singapore
 RAZ_MARKET_DATA_MODE=yahoo
 ```
 
@@ -103,6 +104,7 @@ RAZ_MARKET_DATA_MODE=yahoo
 | ---------------------- | ---------------------------------------------------------------------- |
 | `RAZ_DATA_DIR`         | Ignored directory for private runtime artifacts.                       |
 | `DATABASE_URL`         | Local `file:` SQLite URL. Keep it under the private data directory.    |
+| `RAZ_DEFAULT_TIMEZONE` | IANA timezone for a new profile; defaults to UTC+8 (`Asia/Singapore`). |
 | `RAZ_MARKET_DATA_MODE` | `yahoo` for optional live requests or `offline` for no provider calls. |
 
 `fixture` is test-only. It is rejected unless `RAZ_ENABLE_TEST_FIXTURES=true`, and test data

@@ -1,4 +1,5 @@
-import type { DecimalString } from "@/lib/client/contracts/market-data";
+import type { AssetType, DecimalString } from "@/lib/client/contracts/market-data";
+import { formatMoney, formatPrice } from "@/lib/presentation/numbers";
 
 import styles from "./market-data-values.module.css";
 
@@ -23,16 +24,30 @@ export function MissingValue({
 }
 
 export interface MoneyValueProps {
-  /** Exact provider/domain decimal. It is intentionally never parsed or reformatted here. */
+  /** Exact provider/domain decimal. Formatting is display-only and never changes the source value. */
   readonly value: DecimalString | null | undefined;
   readonly currency: string;
+  readonly kind?: "money" | "price";
+  readonly assetType?: AssetType;
   readonly missing?: MissingValueKind;
 }
 
-export function MoneyValue({ value, currency, missing = "unavailable" }: MoneyValueProps) {
+export function MoneyValue({
+  value,
+  currency,
+  kind = "money",
+  assetType,
+  missing = "unavailable",
+}: MoneyValueProps) {
   if (value === null || value === undefined) {
     return <MissingValue kind={missing} />;
   }
 
-  return <span className={styles.money}>{`${value} ${currency}`}</span>;
+  const formatted =
+    kind === "price" ? formatPrice(value, { assetType, currency }) : formatMoney(value);
+  return (
+    <span className={styles.money} title={`${value} ${currency}`}>
+      {formatted} {currency}
+    </span>
+  );
 }

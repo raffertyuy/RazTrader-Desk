@@ -12,6 +12,7 @@ import {
   providerStatusFromRegionKinds,
   useProviderStatusReport,
 } from "@/features/market-data/presentation-context";
+import { usePreferences } from "@/features/preferences/use-preferences";
 import type { RefreshSection } from "@/lib/client/contracts/market-data";
 
 import { AnalystTargetsPanel, EarningsPanel } from "./analyst-earnings-panel";
@@ -30,7 +31,8 @@ function retry(
 }
 
 export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }>) {
-  const research = useAssetResearch(assetId);
+  const preferences = usePreferences();
+  const research = useAssetResearch(assetId, preferences.data?.selectedRefreshSeconds);
   const states = [
     research.quote,
     research.chart,
@@ -102,7 +104,12 @@ export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }
             <div>
               <span>Last available price</span>
               <strong>
-                <MoneyValue value={data.regularMarketPrice} currency={data.currency} />
+                <MoneyValue
+                  value={data.regularMarketPrice}
+                  currency={data.currency}
+                  kind="price"
+                  assetType={asset.assetType}
+                />
               </strong>
             </div>
             <div>
@@ -112,6 +119,8 @@ export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }
                   value={data.regularMarketChange}
                   percent={data.regularMarketChangePercent}
                   currency={data.currency}
+                  kind="price"
+                  assetType={asset.assetType}
                 />
               </strong>
             </div>
@@ -148,6 +157,7 @@ export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }
               </div>
               <FinancialChart
                 chart={data}
+                assetType={asset.assetType}
                 range={research.range}
                 interval={research.interval}
                 active={research.active}
@@ -162,25 +172,31 @@ export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }
         <aside className={styles.facts} aria-label="Research facts">
           <FundamentalsPanel
             state={research.fundamentals}
+            assetType={asset.assetType}
             onRetry={retry(research.retrySection, "FUNDAMENTALS")}
           />
         </aside>
       </section>
 
       <section className={styles.evidence} aria-label="Research evidence">
-        <AnalystTargetsPanel
-          state={research.analystTarget}
-          onRetry={retry(research.retrySection, "ANALYST_TARGETS")}
-        />
-        <EarningsPanel
-          state={research.earnings}
-          onRetry={retry(research.retrySection, "EARNINGS")}
-        />
-        <DividendPanel
-          state={research.dividends}
-          onRetry={retry(research.retrySection, "DIVIDENDS")}
-        />
-        <NewsPanel state={research.news} onRetry={retry(research.retrySection, "NEWS")} />
+        <div className={styles.evidenceColumn}>
+          <AnalystTargetsPanel
+            state={research.analystTarget}
+            assetType={asset.assetType}
+            onRetry={retry(research.retrySection, "ANALYST_TARGETS")}
+          />
+          <DividendPanel
+            state={research.dividends}
+            onRetry={retry(research.retrySection, "DIVIDENDS")}
+          />
+        </div>
+        <div className={styles.evidenceColumn}>
+          <EarningsPanel
+            state={research.earnings}
+            onRetry={retry(research.retrySection, "EARNINGS")}
+          />
+          <NewsPanel state={research.news} onRetry={retry(research.retrySection, "NEWS")} />
+        </div>
       </section>
     </section>
   );

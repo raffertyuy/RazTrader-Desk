@@ -94,7 +94,7 @@ export async function installDeterministicAppRoutes(
   const cache = cacheMetadata(freshness);
   const quoteSection = { data: quote(), cache };
   const watchlist = {
-    items: [{ asset, order: 0, addedAt: now, quote: quoteSection }],
+    items: [{ membershipId: asset.id, asset, order: 0, addedAt: now, quote: quoteSection }],
     version: 1,
     updatedAt: now,
   };

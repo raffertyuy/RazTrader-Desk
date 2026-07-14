@@ -15,6 +15,7 @@ import { MarketWorkspaceService } from "@/application/services/market-workspace-
 import { MarketCacheRepository } from "@/infrastructure/cache/market-cache-repository";
 import { FixtureMarketDataProvider } from "@/infrastructure/market-data/fixtures/fixture-provider";
 import { AssetRepository } from "@/infrastructure/repositories/asset-repository";
+import { LedgerRepository } from "@/infrastructure/repositories/ledger-repository";
 import { recordedFixtureDataset } from "@tests/fixtures/market-data/recorded-market-data";
 
 import { createTestDatabase, type TestDatabase } from "../db/test-database";
@@ -70,6 +71,7 @@ function createHarness(database: TestDatabase): MarketWorkspaceService {
 async function resolveAapl(service: MarketWorkspaceService): Promise<Response> {
   return createAssetResolveHandler({ service })(
     jsonRequest("/api/v1/assets/resolve", {
+      query: "AAPL",
       provider: "FIXTURE",
       providerSymbol: "AAPL",
       displaySymbol: "AAPL",
@@ -256,6 +258,62 @@ describe("market asset route contracts with the deterministic runtime boundary",
     });
   });
 
+  it("enriches a pending canonical asset in place before a requested quote refresh", async () => {
+    database = createTestDatabase();
+    const clock = fixedClock(NOW);
+    const assets = new AssetRepository(database.client, {
+      idGenerator: () => ASSET_ID,
+      now: () => clock.now(),
+    });
+    assets.upsertCanonical({
+      id: ASSET_ID,
+      provider: "FIXTURE",
+      providerSymbol: "AAPL",
+      displaySymbol: "AAPL",
+      name: null,
+      assetType: "US_STOCK",
+      exchangeCode: null,
+      exchangeName: null,
+      exchangeTimezone: null,
+      nativeCurrency: "USD",
+      providerId: null,
+      metadataSource: "INFERRED",
+      enrichmentStatus: "PENDING",
+      enrichmentErrorCode: null,
+    });
+    const ledger = new LedgerRepository(database.client, { now: () => clock.now() });
+    ledger.create({
+      assetId: ASSET_ID,
+      eventType: "POSITION_SNAPSHOT",
+      effectiveAt: "2026-07-01T00:00:00.000Z",
+      quantity: "2",
+      unitPrice: "100",
+      currency: "USD",
+      fees: "0",
+      notesMarkdown: "Existing financial history",
+      source: "MANUAL",
+    });
+    const ledgerBefore = ledger.listForAsset(ASSET_ID);
+    const service = createHarness(database);
+
+    const response = await createAssetRefreshHandler({ service })(
+      jsonRequest(`/api/v1/assets/${ASSET_ID}/refresh`, { sections: ["QUOTE"] }),
+      ASSET_ID,
+    );
+
+    expect(response.status).toBe(200);
+    expect(assets.findById(ASSET_ID)).toMatchObject({
+      id: ASSET_ID,
+      name: "Apple Inc.",
+      exchangeCode: "NMS",
+      enrichmentStatus: "RESOLVED",
+    });
+    expect(database.client.sqlite.prepare("SELECT COUNT(*) AS count FROM assets").get()).toEqual({
+      count: 1,
+    });
+    expect(ledger.listForAsset(ASSET_ID)).toEqual(ledgerBefore);
+  });
+
   it("rejects hostile identity input, invalid query bounds, duplicate refreshes, and bad origins", async () => {
     database = createTestDatabase();
     const service = createHarness(database);
@@ -263,6 +321,7 @@ describe("market asset route contracts with the deterministic runtime boundary",
 
     const hostile = await createAssetResolveHandler(dependencies)(
       jsonRequest("/api/v1/assets/resolve", {
+        query: "AAPL",
         provider: "FIXTURE",
         providerSymbol: "https://attacker.test/?symbol=AAPL",
         displaySymbol: "AAPL",
@@ -273,6 +332,15 @@ describe("market asset route contracts with the deterministic runtime boundary",
     expect(database.client.sqlite.prepare("SELECT COUNT(*) AS count FROM assets").get()).toEqual({
       count: 0,
     });
+
+    const missingQuery = await createAssetResolveHandler(dependencies)(
+      jsonRequest("/api/v1/assets/resolve", {
+        provider: "FIXTURE",
+        providerSymbol: "AAPL",
+        displaySymbol: "AAPL",
+      }),
+    );
+    expect(missingQuery.status).toBe(400);
 
     const badSearch = await createAssetSearchHandler(dependencies)(
       new Request(`${ORIGIN}/api/v1/assets/search?q=AAPL&limit=21`),

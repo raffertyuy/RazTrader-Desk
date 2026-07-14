@@ -833,7 +833,7 @@ const densePositionValues = [
   },
 ] as const;
 
-function densePortfolio(options: FunctionalFixtureOptions) {
+function densePortfolio(options: FunctionalFixtureOptions, baseCurrency = "SGD") {
   const positions = densePositionValues.map((values) => {
     const asset =
       options.unavailablePosition === true && values.assetIndex === 4
@@ -858,6 +858,51 @@ function densePortfolio(options: FunctionalFixtureOptions) {
     };
   });
 
+  const usdConversion = {
+    fromCurrency: "SGD",
+    toCurrency: "USD",
+    providerSymbol: "USDSGD=X",
+    rate: "0.74074074074074074074074074074074074074074074074074",
+    direction: "INVERTED" as const,
+    sourceTimestamp: now,
+    cache: cacheMetadata("FRESH", "FOREX_WEEKDAY"),
+  };
+  const usdBaseAggregate = options.incompleteFx
+    ? {
+        baseCurrency: "USD",
+        marketValue: null,
+        costBasis: null,
+        unrealizedResult: null,
+        realizedResult: null,
+        dailyMovement: null,
+        complete: false,
+        missingCurrencies: ["SGD"],
+        conversions: [],
+      }
+    : options.unavailablePosition === true
+      ? {
+          baseCurrency: "USD",
+          marketValue: null,
+          costBasis: "24559.125925925925925925925925925925925925925925926",
+          unrealizedResult: null,
+          realizedResult: "243.31851851851851851851851851851851851851851851852",
+          dailyMovement: null,
+          complete: false,
+          missingCurrencies: [],
+          conversions: [usdConversion],
+        }
+      : {
+          baseCurrency: "USD",
+          marketValue: "25966.717777777777777777777777777777777777777777778",
+          costBasis: "24559.125925925925925925925925925925925925925925926",
+          unrealizedResult: "1407.5918518518518518518518518518518518518518518518",
+          realizedResult: "243.31851851851851851851851851851851851851851851852",
+          dailyMovement: "13.522962962962962962962962962962962962962962962963",
+          complete: true,
+          missingCurrencies: [],
+          conversions: [usdConversion],
+        };
+
   return {
     positions,
     nativeSubtotals: [
@@ -880,61 +925,64 @@ function densePortfolio(options: FunctionalFixtureOptions) {
         complete: true,
       },
     ],
-    baseAggregate: options.incompleteFx
-      ? {
-          baseCurrency: "SGD",
-          marketValue: null,
-          costBasis: null,
-          unrealizedResult: null,
-          realizedResult: null,
-          dailyMovement: null,
-          complete: false,
-          missingCurrencies: ["USD"],
-          conversions: [],
-        }
-      : options.unavailablePosition === true
-        ? {
-            baseCurrency: "SGD",
-            marketValue: null,
-            costBasis: "33154.82",
-            unrealizedResult: null,
-            realizedResult: "328.48",
-            dailyMovement: null,
-            complete: false,
-            missingCurrencies: [],
-            conversions: [
-              {
-                fromCurrency: "USD",
-                toCurrency: "SGD",
-                providerSymbol: "USDSGD=X",
-                rate: "1.35",
-                direction: "DIRECT",
-                sourceTimestamp: now,
-                cache: cacheMetadata("FRESH", "FOREX_WEEKDAY"),
+    baseAggregate:
+      baseCurrency === "USD"
+        ? usdBaseAggregate
+        : options.incompleteFx
+          ? {
+              baseCurrency: "SGD",
+              marketValue: null,
+              costBasis: null,
+              unrealizedResult: null,
+              realizedResult: null,
+              dailyMovement: null,
+              complete: false,
+              missingCurrencies: ["USD"],
+              conversions: [],
+            }
+          : options.unavailablePosition === true
+            ? {
+                baseCurrency: "SGD",
+                marketValue: null,
+                costBasis: "33154.82",
+                unrealizedResult: null,
+                realizedResult: "328.48",
+                dailyMovement: null,
+                complete: false,
+                missingCurrencies: [],
+                conversions: [
+                  {
+                    fromCurrency: "USD",
+                    toCurrency: "SGD",
+                    providerSymbol: "USDSGD=X",
+                    rate: "1.35",
+                    direction: "DIRECT",
+                    sourceTimestamp: now,
+                    cache: cacheMetadata("FRESH", "FOREX_WEEKDAY"),
+                  },
+                ],
+              }
+            : {
+                baseCurrency: "SGD",
+                marketValue: "35054.069",
+                costBasis: "33154.82",
+                unrealizedResult: "1899.249",
+                realizedResult: "328.48",
+                dailyMovement: "18.256",
+                complete: true,
+                missingCurrencies: [],
+                conversions: [
+                  {
+                    fromCurrency: "USD",
+                    toCurrency: "SGD",
+                    providerSymbol: "USDSGD=X",
+                    rate: "1.35",
+                    direction: "DIRECT",
+                    sourceTimestamp: now,
+                    cache: cacheMetadata("FRESH", "FOREX_WEEKDAY"),
+                  },
+                ],
               },
-            ],
-          }
-        : {
-            baseCurrency: "SGD",
-            marketValue: "35054.069",
-            costBasis: "33154.82",
-            unrealizedResult: "1899.249",
-            realizedResult: "328.48",
-            dailyMovement: "18.256",
-            complete: true,
-            missingCurrencies: [],
-            conversions: [
-              {
-                fromCurrency: "USD",
-                toCurrency: "SGD",
-                providerSymbol: "USDSGD=X",
-                rate: "1.35",
-                direction: "DIRECT",
-                sourceTimestamp: now,
-                cache: cacheMetadata("FRESH", "FOREX_WEEKDAY"),
-              },
-            ],
-          },
     version: 1,
     calculatedAt: now,
   };
@@ -1042,6 +1090,7 @@ export async function installFunctionalAppRoutes(
 
   const watchlistSnapshot = () => ({
     items: watchlistAssets.map((asset, order) => ({
+      membershipId: asset.id,
       asset,
       order,
       addedAt: now,
@@ -1094,7 +1143,7 @@ export async function installFunctionalAppRoutes(
     }
 
     if (request.method() === "GET" && pathname === "/api/v1/portfolio") {
-      await fulfill(route, densePortfolio(options));
+      await fulfill(route, densePortfolio(options, preferences.baseCurrency));
       return;
     }
 

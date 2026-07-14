@@ -16,6 +16,11 @@ import type {
 
 import styles from "./global-asset-search.module.css";
 
+interface SearchContext {
+  readonly query: string;
+  readonly marketHint: MarketHint;
+}
+
 /**
  * Resolves an asset for a downstream workflow without changing Watchlist
  * membership. Ledger entry uses this explicit boundary so resolving identity
@@ -32,12 +37,14 @@ export function AssetResolverDialog({
   const [query, setQuery] = useState("");
   const [marketHint, setMarketHint] = useState<MarketHint>("US");
   const [results, setResults] = useState<readonly AssetSearchResultDto[]>([]);
+  const [searchContext, setSearchContext] = useState<SearchContext | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || query.trim() === "") return;
+    const submitted: SearchContext = { query: query.trim(), marketHint };
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setLoading(true);
@@ -46,7 +53,11 @@ export function AssetResolverDialog({
         `/api/v1/assets/search?q=${encodeURIComponent(query.trim())}&marketHint=${marketHint}&limit=10`,
         controller.signal,
       )
-        .then((response) => setResults(response.data.candidates))
+        .then((response) => {
+          if (controller.signal.aborted) return;
+          setResults(response.data.candidates);
+          setSearchContext(submitted);
+        })
         .catch((caught: unknown) => {
           if (!controller.signal.aborted) {
             setError(caught instanceof Error ? caught.message : "Asset search failed.");
@@ -66,17 +77,22 @@ export function AssetResolverDialog({
     setBusy(candidate.providerSymbol);
     setError(null);
     try {
+      if (searchContext === null) {
+        throw new Error("Search again before resolving this asset.");
+      }
       const response = await mutateApi<AssetDto>("/api/v1/assets/resolve", "POST", {
+        query: searchContext.query,
         provider: candidate.provider,
         providerSymbol: candidate.providerSymbol,
         displaySymbol: candidate.displaySymbol,
-        marketHint,
+        marketHint: searchContext.marketHint,
       });
       if (response === null) throw new Error("The asset could not be resolved.");
       await onResolved(response.data);
       setOpen(false);
       setQuery("");
       setResults([]);
+      setSearchContext(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The asset could not be resolved.");
     } finally {
@@ -107,6 +123,8 @@ export function AssetResolverDialog({
               placeholder="AAPL, D05, EUR/USD…"
               onChange={(event) => {
                 setQuery(event.target.value);
+                setResults([]);
+                setSearchContext(null);
                 setError(null);
               }}
             />
@@ -115,7 +133,12 @@ export function AssetResolverDialog({
             <Select
               id="asset-resolver-market"
               value={marketHint}
-              onChange={(event) => setMarketHint(event.target.value as MarketHint)}
+              onChange={(event) => {
+                setMarketHint(event.target.value as MarketHint);
+                setResults([]);
+                setSearchContext(null);
+                setError(null);
+              }}
             >
               <option value="US">United States</option>
               <option value="SG">Singapore</option>

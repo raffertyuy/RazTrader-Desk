@@ -11,9 +11,8 @@ export function WorkspaceCommandBar({
   onOpenSettings,
 }: Readonly<{ onOpenAssetSearch: () => void; onOpenSettings: () => void }>) {
   return (
-    <header
+    <div
       className={styles.commandBar}
-      role="banner"
       aria-label="Workspace command bar"
       data-workspace-command-bar=""
     >
@@ -31,6 +30,6 @@ export function WorkspaceCommandBar({
       <Button variant="quiet" size="compact" onClick={onOpenSettings} aria-label="Open settings">
         <Settings size={17} aria-hidden="true" />
       </Button>
-    </header>
+    </div>
   );
 }
