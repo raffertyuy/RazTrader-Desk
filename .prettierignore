@@ -1,0 +1,14 @@
+node_modules/
+.next/
+coverage/
+playwright-report/
+test-results/
+.playwright-mcp/
+package-lock.json
+.data/
+.agents/
+.specify/
+AGENTS.md
+docs/initial_agents.md
+docs/initial_prompt.md
+drizzle/meta/

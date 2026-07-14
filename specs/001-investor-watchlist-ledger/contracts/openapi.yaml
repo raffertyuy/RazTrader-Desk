@@ -1,0 +1,2715 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: Raz Trader Watchlist Local API
+  version: 1.0.0
+  summary: Local single-user watchlist, market-data, portfolio-ledger, import, and portability API.
+  description: |
+    This contract is served only by the local Raz Trader Watchlist application. It has no
+    authentication in the local-only release and must bind to loopback by default.
+
+    Every state-changing request requires an `Origin` header equal to the configured
+    application origin. When `Sec-Fetch-Site` is present it must be `same-origin`. The server
+    sends no permissive CORS headers and rejects cross-origin or missing-origin mutations with
+    `403 ORIGIN_NOT_ALLOWED`. Non-browser maintenance clients must explicitly send the local
+    origin. These checks are a CSRF boundary, not user authentication.
+
+    Accounting quantities, prices, fees, rates, and monetary amounts are decimal strings in
+    JSON. Clients must not round them or convert them to IEEE-754 numbers for accounting.
+    Missing market values are null or an explicit availability state; they are never zero.
+
+    User and portfolio responses use `Cache-Control: no-store`. Market-data freshness comes
+    from the application's persisted SQLite cache metadata, not a browser or shared HTTP cache.
+    Error messages are safe summaries and never contain stack traces, provider response bodies,
+    secrets, notes, uploaded content, or local filesystem paths.
+servers:
+  - url: http://127.0.0.1:3000
+    description: Default loopback-only local server; port is configurable.
+security: []
+tags:
+  - name: System
+  - name: Assets
+  - name: Watchlist
+  - name: Portfolio
+  - name: Ledger
+  - name: Planning
+  - name: Import
+  - name: Preferences
+  - name: Backup
+  - name: AI context
+
+paths:
+  /api/v1/health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      summary: Report local application and database readiness.
+      responses:
+        "200":
+          description: Application is ready to serve local requests.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthResponse" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /api/v1/assets/search:
+    get:
+      tags: [Assets]
+      operationId: searchAssets
+      summary: Search supported provider assets without persisting a selection.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+        - name: marketHint
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/MarketHint" }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 20, default: 10 }
+      responses:
+        "200":
+          description: Supported, unambiguous candidates and their provider freshness.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetSearchResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /api/v1/assets/resolve:
+    post:
+      tags: [Assets]
+      operationId: resolveAsset
+      summary: Validate and idempotently persist a selected provider asset identity.
+      description: |
+        Resolving an asset does not add it to the watchlist and does not create a position.
+        Repeating the same canonical provider identity returns the existing portable asset ID.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IdempotencyKeyOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResolveAssetRequest" }
+      responses:
+        "200":
+          description: Existing canonical asset returned.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetResponse" }
+        "201":
+          description: Canonical asset created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /api/v1/assets/{assetId}:
+    parameters:
+      - $ref: "#/components/parameters/AssetId"
+    get:
+      tags: [Assets]
+      operationId: getAssetDetail
+      summary: Read normalized identity, quote, fundamentals, dividends, earnings, and targets.
+      responses:
+        "200":
+          description: Asset detail; each market section independently reports availability.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetDetailResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /api/v1/assets/{assetId}/chart:
+    parameters:
+      - $ref: "#/components/parameters/AssetId"
+    get:
+      tags: [Assets]
+      operationId: getAssetChart
+      summary: Read normalized OHLCV and corporate-event data for a supported range.
+      parameters:
+        - name: range
+          in: query
+          required: true
+          schema: { $ref: "#/components/schemas/ChartRange" }
+        - name: interval
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/ChartInterval" }
+        - name: includePrePost
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Bars are strictly ascending and unique; gaps remain explicit.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChartResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /api/v1/assets/{assetId}/news:
+    parameters:
+      - $ref: "#/components/parameters/AssetId"
+    get:
+      tags: [Assets]
+      operationId: getAssetNews
+      summary: Read deduplicated, text-only normalized news metadata.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        "200":
+          description: Safe article metadata; article bodies are never scraped or proxied.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NewsResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /api/v1/assets/{assetId}/refresh:
+    parameters:
+      - $ref: "#/components/parameters/AssetId"
+    post:
+      tags: [Assets]
+      operationId: refreshAsset
+      summary: Manually revalidate the selected asset's market-data sections.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IdempotencyKeyOptional"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshAssetRequest" }
+      responses:
+        "200":
+          description: Revalidation completed or stale fallback retained.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefreshResponse" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /api/v1/watchlist:
+    get:
+      tags: [Watchlist]
+      operationId: getWatchlist
+      summary: Read ordered watchlist rows with quote freshness.
+      responses:
+        "200":
+          description: Ordered watchlist snapshot.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchlistResponse" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /api/v1/watchlist/items:
+    post:
+      tags: [Watchlist]
+      operationId: addWatchlistItem
+      summary: Idempotently add a resolved asset to the watchlist.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IdempotencyKeyOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddWatchlistItemRequest" }
+      responses:
+        "200":
+          description: Asset was already a member; existing item returned.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchlistItemResponse" }
+        "201":
+          description: Watchlist membership created.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchlistItemResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/v1/watchlist/items/{assetId}:
+    parameters:
+      - $ref: "#/components/parameters/AssetId"
+    delete:
+      tags: [Watchlist]
+      operationId: removeWatchlistItem
+      summary: Remove only watchlist membership; portfolio and ledger history remain.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204": { description: Membership removed; repeated absence is also successful. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+
+  /api/v1/watchlist/order:
+    put:
+      tags: [Watchlist]
+      operationId: replaceWatchlistOrder
+      summary: Atomically replace persisted manual watchlist order.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReplaceWatchlistOrderRequest" }
+      responses:
+        "200":
+          description: Complete order accepted.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchlistResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+
+  /api/v1/watchlist/refresh:
+    post:
+      tags: [Watchlist]
+      operationId: refreshWatchlist
+      summary: Manually revalidate visible watchlist quote batches.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IdempotencyKeyOptional"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshWatchlistRequest" }
+      responses:
+        "200":
+          description: Per-asset outcomes include partial failures and stale fallbacks.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RefreshResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /api/v1/portfolio:
+    get:
+      tags: [Portfolio]
+      operationId: getPortfolio
+      summary: Read ledger-derived positions, native subtotals, and optional base aggregate.
+      parameters:
+        - name: baseCurrency
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/CurrencyCode" }
+      responses:
+        "200":
+          description: Portfolio values retain native currencies and disclose incomplete conversion.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortfolioResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /api/v1/positions/{assetId}:
+    parameters:
+      - $ref: "#/components/parameters/AssetId"
+    get:
+      tags: [Portfolio]
+      operationId: getPosition
+      summary: Read one current position with its ledger, thesis, and targets.
+      responses:
+        "200":
+          description: Position detail derived deterministically from ordered ledger events.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PositionDetailResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /api/v1/positions/{assetId}/ledger-events:
+    parameters:
+      - $ref: "#/components/parameters/AssetId"
+    get:
+      tags: [Ledger]
+      operationId: listLedgerEvents
+      summary: Read the complete stable-ordered audit history for one asset.
+      responses:
+        "200":
+          description: Ledger events in effective-time and stable-secondary-key order.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LedgerEventsResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Ledger]
+      operationId: createLedgerEvent
+      summary: Create a buy, sell, or position-snapshot event and recompute atomically.
+      description: |
+        A snapshot on an asset with existing history requires `resetConfirmed: true`. A sale
+        or backdated event that makes any later sequence oversold is rejected without a write.
+        Successful position creation also idempotently adds the asset to the watchlist.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateLedgerEventRequest" }
+      responses:
+        "201":
+          description: Event created and affected position recomputed.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LedgerMutationResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+
+  /api/v1/ledger-events/{eventId}:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    patch:
+      tags: [Ledger]
+      operationId: updateLedgerEvent
+      summary: Replace editable event values and recompute the affected history atomically.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateLedgerEventRequest" }
+      responses:
+        "200":
+          description: Event updated and the complete later sequence remains valid.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LedgerMutationResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+    delete:
+      tags: [Ledger]
+      operationId: deleteLedgerEvent
+      summary: Delete an event and recompute the affected history atomically.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IfMatch"
+        - name: X-Confirm-Destructive
+          in: header
+          required: true
+          description: Must be `delete-ledger-event` after the UI confirmation.
+          schema: { type: string, const: delete-ledger-event }
+      responses:
+        "200":
+          description: Event deleted and affected position recomputed.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LedgerDeleteResponse" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+
+  /api/v1/positions/{assetId}/thesis:
+    parameters:
+      - $ref: "#/components/parameters/AssetId"
+    get:
+      tags: [Planning]
+      operationId: getPositionThesis
+      summary: Read the user-authored position thesis.
+      responses:
+        "200":
+          description: Thesis or null if none exists.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThesisResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [Planning]
+      operationId: putPositionThesis
+      summary: Create or replace the user-authored thesis.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IfMatchOptional"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PutThesisRequest" }
+      responses:
+        "200":
+          description: Existing thesis replaced.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThesisResponse" }
+        "201":
+          description: Thesis created.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThesisResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+    delete:
+      tags: [Planning]
+      operationId: deletePositionThesis
+      summary: Delete the thesis without changing ledger history.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204": { description: Thesis deleted; repeated absence is successful. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+
+  /api/v1/positions/{assetId}/targets:
+    parameters:
+      - $ref: "#/components/parameters/AssetId"
+    get:
+      tags: [Planning]
+      operationId: listPersonalTargets
+      summary: Read structured user-authored targets for one position.
+      responses:
+        "200":
+          description: Targets remain semantically distinct from provider analyst targets.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TargetsResponse" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Planning]
+      operationId: createPersonalTarget
+      summary: Create a structured personal price target.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonalTargetInput" }
+      responses:
+        "201":
+          description: Target created.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TargetResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/targets/{targetId}:
+    parameters:
+      - $ref: "#/components/parameters/TargetId"
+    patch:
+      tags: [Planning]
+      operationId: updatePersonalTarget
+      summary: Replace editable fields on a personal target.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonalTargetInput" }
+      responses:
+        "200":
+          description: Target updated.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TargetResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+    delete:
+      tags: [Planning]
+      operationId: deletePersonalTarget
+      summary: Delete a personal target.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "204": { description: Target deleted. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+
+  /api/v1/imports/positions/preview:
+    post:
+      tags: [Import]
+      operationId: previewPositionImport
+      summary: Parse and validate CSV without mutating portfolio, ledger, or watchlist state.
+      description: |
+        Accepts either a UTF-8 file or pasted CSV text. The server enforces the 1 MiB,
+        1,000-row, six-column, 32-character-symbol, and 8 KiB-notes limits before expensive
+        work. A preview token refers only to bounded normalized draft data and expires; the
+        original upload is not retained.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PastedCsvPreviewRequest" }
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/FileCsvPreviewRequest" }
+      responses:
+        "200":
+          description: Complete preview with row decisions, warnings, and errors.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportPreviewResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+
+  /api/v1/imports/positions/confirm:
+    post:
+      tags: [Import]
+      operationId: confirmPositionImport
+      summary: Revalidate and atomically apply a previously previewed position import.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmImportRequest" }
+      responses:
+        "200":
+          description: Import committed or an earlier idempotent result replayed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportConfirmResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+
+  /api/v1/preferences:
+    get:
+      tags: [Preferences]
+      operationId: getPreferences
+      summary: Read persistent local display and currency preferences.
+      responses:
+        "200":
+          description: Current preferences.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PreferencesResponse" }
+    patch:
+      tags: [Preferences]
+      operationId: updatePreferences
+      summary: Atomically update supplied preference fields.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdatePreferencesRequest" }
+      responses:
+        "200":
+          description: Preferences updated.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PreferencesResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+
+  /api/v1/backups/export:
+    get:
+      tags: [Backup]
+      operationId: exportBackup
+      summary: Export a versioned, portable JSON backup.
+      responses:
+        "200":
+          description: Backup document suitable for local download.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+            Content-Disposition:
+              description: Safe generated filename; never contains a local path.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupDocument" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+  /api/v1/backups/restore/preview:
+    post:
+      tags: [Backup]
+      operationId: previewBackupRestore
+      summary: Validate a backup and report replacement impact without mutation.
+      description: The 10 MiB limit is enforced before full parsing.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BackupDocument" }
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/BackupFileRequest" }
+      responses:
+        "200":
+          description: Validated counts and whether current data would be replaced.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestorePreviewResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+
+  /api/v1/backups/restore/confirm:
+    post:
+      tags: [Backup]
+      operationId: confirmBackupRestore
+      summary: Transactionally replace local data using a validated restore token.
+      parameters:
+        - $ref: "#/components/parameters/Origin"
+        - $ref: "#/components/parameters/SecFetchSite"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmRestoreRequest" }
+      responses:
+        "200":
+          description: Restore committed atomically or idempotent result replayed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestoreConfirmResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+
+  /api/v1/ai/context:
+    get:
+      tags: [AI context]
+      operationId: getAiContext
+      summary: Export read-only machine-readable context for a local AI client.
+      description: |
+        This is an optional HTTP companion to the primary CLI export. It exposes no mutation,
+        trade, tool-call, filesystem, credential, or arbitrary-query capability. Content is
+        classified as USER_ENTERED, PROVIDER_SOURCED, or CALCULATED and includes freshness
+        metadata.
+      responses:
+        "200":
+          description: Read-only local AI context document.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiContextDocument" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+
+components:
+  headers:
+    ETag:
+      description: Strong version tag for optimistic mutation preconditions.
+      schema:
+        type: string
+        pattern: '^"[A-Za-z0-9._:-]+"$'
+
+  parameters:
+    AssetId:
+      name: assetId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/PortableId" }
+    EventId:
+      name: eventId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/PortableId" }
+    TargetId:
+      name: targetId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/PortableId" }
+    Origin:
+      name: Origin
+      in: header
+      required: true
+      description: Exact configured local application origin, normally `http://127.0.0.1:3000`.
+      schema:
+        type: string
+        format: uri
+        maxLength: 200
+    SecFetchSite:
+      name: Sec-Fetch-Site
+      in: header
+      required: false
+      description: If a browser supplies this header, only `same-origin` is accepted.
+      schema: { type: string, const: same-origin }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Opaque operation-scoped key retained for 24 hours; same key/body replays the completed response, while the same key with a different body is a conflict.
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+        pattern: "^[A-Za-z0-9._:-]+$"
+    IdempotencyKeyOptional:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Optional operation-scoped key retained for 24 hours for safe replay of this otherwise idempotent operation.
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+        pattern: "^[A-Za-z0-9._:-]+$"
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: Current strong ETag returned by the corresponding read.
+      schema: { type: string, minLength: 3, maxLength: 100 }
+    IfMatchOptional:
+      name: If-Match
+      in: header
+      required: false
+      description: Required when replacing an existing resource; omit only when creating it.
+      schema: { type: string, minLength: 3, maxLength: 100 }
+
+  responses:
+    BadRequest:
+      description: Request syntax, query, header, or body validation failed.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    Forbidden:
+      description: Same-origin mutation requirements were not satisfied.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    NotFound:
+      description: Requested local resource was not found.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    Conflict:
+      description: Domain invariant, idempotency, duplicate, or concurrent-state conflict.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    Gone:
+      description: Preview or restore token expired or was already consumed.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    PreconditionFailed:
+      description: "`If-Match` did not match the current resource version."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    PayloadTooLarge:
+      description: A configured body, file, row, column, or field limit was exceeded.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    UnprocessableEntity:
+      description: Structurally valid input failed domain or relationship validation.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    TooManyRequests:
+      description: Provider refresh is in a cooldown or upstream rate limit.
+      headers:
+        Retry-After:
+          description: Seconds before automatic revalidation should be attempted.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    ServiceUnavailable:
+      description: Local persistence or required provider data is temporarily unavailable.
+      headers:
+        Retry-After:
+          description: Seconds before a retry when known.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+
+  schemas:
+    PortableId:
+      type: string
+      format: uuid
+
+    Instant:
+      type: string
+      format: date-time
+      description: RFC 3339 instant normalized to UTC.
+
+    LocalDate:
+      type: string
+      format: date
+
+    Decimal:
+      type: string
+      pattern: '^-?(0|[1-9][0-9]*)(\.[0-9]+)?$'
+      maxLength: 100
+      examples: ["11.333333333333333333"]
+
+    NonNegativeDecimal:
+      type: string
+      pattern: '^(0|[1-9][0-9]*)(\.[0-9]+)?$'
+      maxLength: 100
+      examples: ["0", "274.07"]
+
+    PositiveDecimal:
+      type: string
+      pattern: '^(0\.(0*[1-9][0-9]*)|[1-9][0-9]*(\.[0-9]+)?)$'
+      maxLength: 100
+      examples: ["0.25", "42"]
+
+    CurrencyCode:
+      type: string
+      pattern: "^[A-Z]{3}$"
+      examples: [USD, SGD]
+
+    PortableVersion:
+      type: integer
+      minimum: 1
+
+    ResponseMeta:
+      type: object
+      additionalProperties: false
+      required: [requestId, generatedAt]
+      properties:
+        requestId: { $ref: "#/components/schemas/PortableId" }
+        generatedAt: { $ref: "#/components/schemas/Instant" }
+
+    ContentClassification:
+      type: string
+      enum: [USER_ENTERED, PROVIDER_SOURCED, CALCULATED, AI_GENERATED]
+
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/ApiError"
+
+    ApiError:
+      type: object
+      additionalProperties: false
+      required: [code, message, status, requestId, retryable, issues]
+      properties:
+        code:
+          type: string
+          enum:
+            - INVALID_REQUEST
+            - ORIGIN_NOT_ALLOWED
+            - NOT_FOUND
+            - VERSION_CONFLICT
+            - IDEMPOTENCY_CONFLICT
+            - DUPLICATE_RESOURCE
+            - OVERSOLD_POSITION
+            - INVALID_LEDGER_SEQUENCE
+            - RESET_CONFIRMATION_REQUIRED
+            - IMPORT_VALIDATION_FAILED
+            - IMPORT_PREVIEW_EXPIRED
+            - RESTORE_VALIDATION_FAILED
+            - RESTORE_CONFIRMATION_REQUIRED
+            - RESTORE_PREVIEW_EXPIRED
+            - PAYLOAD_TOO_LARGE
+            - PROVIDER_RATE_LIMITED
+            - PROVIDER_UNAVAILABLE
+            - DATABASE_UNAVAILABLE
+            - INTERNAL_ERROR
+        message:
+          type: string
+          minLength: 1
+          maxLength: 500
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        requestId: { $ref: "#/components/schemas/PortableId" }
+        retryable: { type: boolean }
+        retryAfterSeconds:
+          type: [integer, "null"]
+          minimum: 1
+        issues:
+          type: array
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/InputIssue" }
+
+    InputIssue:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 100 }
+        message: { type: string, minLength: 1, maxLength: 500 }
+        path: { type: [string, "null"], maxLength: 200 }
+        row: { type: [integer, "null"], minimum: 1, maximum: 1001 }
+        field:
+          type: [string, "null"]
+          enum: [symbol, shares, avg_cost, date, notes, asset_type, null]
+        severity:
+          type: string
+          enum: [ERROR, WARNING]
+          default: ERROR
+
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [status, database, schemaVersion, appVersion, localOnly]
+          properties:
+            status: { type: string, enum: [READY, DEGRADED] }
+            database: { type: string, enum: [READY, READ_ONLY, UNAVAILABLE] }
+            schemaVersion: { type: integer, minimum: 1 }
+            appVersion: { type: string, minLength: 1, maxLength: 100 }
+            localOnly: { type: boolean, const: true }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    MarketHint:
+      type: string
+      enum: [US, SG, FOREX]
+
+    ProviderName:
+      type: string
+      enum: [YAHOO]
+
+    AssetType:
+      type: string
+      enum: [US_STOCK, US_ETF, SG_STOCK, SG_ETF, FOREX, UNKNOWN]
+
+    EnrichmentStatus:
+      type: string
+      enum: [PENDING, RESOLVED, FAILED]
+
+    ProviderAssetSelection:
+      type: object
+      additionalProperties: false
+      required: [provider, providerSymbol, displaySymbol]
+      properties:
+        provider: { $ref: "#/components/schemas/ProviderName" }
+        providerSymbol:
+          type: string
+          minLength: 1
+          maxLength: 32
+          pattern: '^[A-Za-z0-9.^=\-]+$'
+        displaySymbol:
+          type: string
+          minLength: 1
+          maxLength: 32
+        marketHint: { $ref: "#/components/schemas/MarketHint" }
+
+    ResolveAssetRequest:
+      allOf:
+        - $ref: "#/components/schemas/ProviderAssetSelection"
+
+    AssetCandidate:
+      type: object
+      additionalProperties: false
+      required:
+        - provider
+        - providerSymbol
+        - displaySymbol
+        - name
+        - assetType
+        - exchangeCode
+        - exchangeName
+        - exchangeTimezone
+        - currency
+        - identityStatus
+        - existingAssetId
+      properties:
+        provider: { $ref: "#/components/schemas/ProviderName" }
+        providerSymbol: { type: string, minLength: 1, maxLength: 32 }
+        displaySymbol: { type: string, minLength: 1, maxLength: 32 }
+        name: { type: string, minLength: 1, maxLength: 300 }
+        assetType: { $ref: "#/components/schemas/AssetType" }
+        exchangeCode: { type: [string, "null"], maxLength: 30 }
+        exchangeName: { type: [string, "null"], maxLength: 100 }
+        exchangeTimezone: { type: [string, "null"], maxLength: 100 }
+        currency:
+          anyOf:
+            - $ref: "#/components/schemas/CurrencyCode"
+            - type: "null"
+        identityStatus: { type: string, enum: [CONFIRMED, PARTIAL] }
+        existingAssetId:
+          anyOf:
+            - $ref: "#/components/schemas/PortableId"
+            - type: "null"
+
+    Asset:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - provider
+        - providerSymbol
+        - displaySymbol
+        - name
+        - assetType
+        - exchangeCode
+        - exchangeName
+        - exchangeTimezone
+        - nativeCurrency
+        - enrichmentStatus
+        - createdAt
+        - updatedAt
+        - version
+      properties:
+        id: { $ref: "#/components/schemas/PortableId" }
+        provider: { $ref: "#/components/schemas/ProviderName" }
+        providerSymbol: { type: string, minLength: 1, maxLength: 32 }
+        displaySymbol: { type: string, minLength: 1, maxLength: 32 }
+        name: { type: [string, "null"], minLength: 1, maxLength: 300 }
+        assetType: { $ref: "#/components/schemas/AssetType" }
+        exchangeCode: { type: [string, "null"], maxLength: 30 }
+        exchangeName: { type: [string, "null"], maxLength: 100 }
+        exchangeTimezone: { type: [string, "null"], maxLength: 100 }
+        nativeCurrency: { $ref: "#/components/schemas/CurrencyCode" }
+        enrichmentStatus: { $ref: "#/components/schemas/EnrichmentStatus" }
+        createdAt: { $ref: "#/components/schemas/Instant" }
+        updatedAt: { $ref: "#/components/schemas/Instant" }
+        version: { $ref: "#/components/schemas/PortableVersion" }
+
+    AssetResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: { $ref: "#/components/schemas/Asset" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    MarketSession:
+      type: string
+      enum: [PRE_MARKET, REGULAR, POST_MARKET, CLOSED, FOREX_WEEKDAY, UNKNOWN]
+
+    FreshnessState:
+      type: string
+      enum: [LIVEISH, DELAYED, FRESH, CACHED, STALE, UNAVAILABLE, NOT_APPLICABLE]
+
+    ProviderIssue:
+      type: object
+      additionalProperties: false
+      required: [code, message, retryable, occurredAt]
+      properties:
+        code:
+          type: string
+          enum:
+            - RATE_LIMITED
+            - TIMEOUT
+            - NETWORK
+            - UPSTREAM_UNAVAILABLE
+            - UPSTREAM_RESPONSE_CHANGED
+            - NOT_FOUND
+            - NO_DATA
+            - UNKNOWN
+        message: { type: string, minLength: 1, maxLength: 300 }
+        retryable: { type: boolean }
+        occurredAt: { $ref: "#/components/schemas/Instant" }
+
+    CacheMetadata:
+      type: object
+      additionalProperties: false
+      required:
+        - provider
+        - sourceLabel
+        - sourceTimestamp
+        - retrievedAt
+        - lastSuccessfulAt
+        - freshUntil
+        - staleSince
+        - state
+        - session
+        - ageSeconds
+        - revalidating
+        - lastError
+      properties:
+        provider: { $ref: "#/components/schemas/ProviderName" }
+        sourceLabel: { type: string, minLength: 1, maxLength: 200 }
+        sourceTimestamp:
+          anyOf:
+            - $ref: "#/components/schemas/Instant"
+            - type: "null"
+        retrievedAt:
+          anyOf:
+            - $ref: "#/components/schemas/Instant"
+            - type: "null"
+        lastSuccessfulAt:
+          anyOf:
+            - $ref: "#/components/schemas/Instant"
+            - type: "null"
+        freshUntil:
+          anyOf:
+            - $ref: "#/components/schemas/Instant"
+            - type: "null"
+        staleSince:
+          anyOf:
+            - $ref: "#/components/schemas/Instant"
+            - type: "null"
+        state: { $ref: "#/components/schemas/FreshnessState" }
+        session: { $ref: "#/components/schemas/MarketSession" }
+        ageSeconds: { type: [integer, "null"], minimum: 0 }
+        revalidating: { type: boolean }
+        lastError:
+          anyOf:
+            - $ref: "#/components/schemas/ProviderIssue"
+            - type: "null"
+
+    Quote:
+      type: object
+      additionalProperties: false
+      required:
+        - currency
+        - regularMarketPrice
+        - regularMarketPreviousClose
+        - regularMarketOpen
+        - regularMarketDayLow
+        - regularMarketDayHigh
+        - regularMarketVolume
+        - regularMarketChange
+        - regularMarketChangePercent
+        - regularMarketTime
+        - extended
+      properties:
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        regularMarketPrice:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        regularMarketPreviousClose:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        regularMarketOpen:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        regularMarketDayLow:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        regularMarketDayHigh:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        regularMarketVolume:
+          anyOf: [{ $ref: "#/components/schemas/NonNegativeDecimal" }, { type: "null" }]
+        regularMarketChange:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        regularMarketChangePercent:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        regularMarketTime:
+          anyOf: [{ $ref: "#/components/schemas/Instant" }, { type: "null" }]
+        extended:
+          anyOf:
+            - $ref: "#/components/schemas/ExtendedQuote"
+            - type: "null"
+
+    ExtendedQuote:
+      type: object
+      additionalProperties: false
+      required: [session, price, change, changePercent, comparedWith, timestamp]
+      properties:
+        session: { type: string, enum: [PRE_MARKET, POST_MARKET] }
+        price:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        change:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        changePercent:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        comparedWith: { type: string, enum: [REGULAR_PREVIOUS_CLOSE, REGULAR_CLOSE] }
+        timestamp:
+          anyOf: [{ $ref: "#/components/schemas/Instant" }, { type: "null" }]
+
+    MarketQuoteSection:
+      type: object
+      additionalProperties: false
+      required: [data, cache]
+      properties:
+        data:
+          anyOf:
+            - $ref: "#/components/schemas/Quote"
+            - type: "null"
+        cache: { $ref: "#/components/schemas/CacheMetadata" }
+
+    FundamentalMetrics:
+      type: object
+      additionalProperties: false
+      required:
+        - currency
+        - open
+        - previousClose
+        - dayLow
+        - dayHigh
+        - fiftyTwoWeekLow
+        - fiftyTwoWeekHigh
+        - volume
+        - averageVolume
+        - marketCapitalization
+        - trailingPe
+        - forwardPe
+        - trailingEps
+        - forwardEps
+        - dividendRate
+        - dividendYield
+        - exDividendDate
+      properties:
+        currency:
+          anyOf: [{ $ref: "#/components/schemas/CurrencyCode" }, { type: "null" }]
+        open: { anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        previousClose: { anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        dayLow: { anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        dayHigh: { anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        fiftyTwoWeekLow: { anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        fiftyTwoWeekHigh: { anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        volume: { anyOf: [{ $ref: "#/components/schemas/NonNegativeDecimal" }, { type: "null" }] }
+        averageVolume:
+          { anyOf: [{ $ref: "#/components/schemas/NonNegativeDecimal" }, { type: "null" }] }
+        marketCapitalization:
+          { anyOf: [{ $ref: "#/components/schemas/NonNegativeDecimal" }, { type: "null" }] }
+        trailingPe: { anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        forwardPe: { anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        trailingEps: { anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        forwardEps: { anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        dividendRate:
+          { anyOf: [{ $ref: "#/components/schemas/NonNegativeDecimal" }, { type: "null" }] }
+        dividendYield:
+          { anyOf: [{ $ref: "#/components/schemas/NonNegativeDecimal" }, { type: "null" }] }
+        exDividendDate: { anyOf: [{ $ref: "#/components/schemas/Instant" }, { type: "null" }] }
+
+    FundamentalSection:
+      type: object
+      additionalProperties: false
+      required: [data, cache]
+      properties:
+        data:
+          anyOf: [{ $ref: "#/components/schemas/FundamentalMetrics" }, { type: "null" }]
+        cache: { $ref: "#/components/schemas/CacheMetadata" }
+
+    AnalystTarget:
+      type: object
+      additionalProperties: false
+      required: [currency, low, mean, median, high, analystCount, source, asOf, horizon]
+      properties:
+        currency:
+          anyOf: [{ $ref: "#/components/schemas/CurrencyCode" }, { type: "null" }]
+        low: { anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        mean: { anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        median: { anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        high: { anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }] }
+        analystCount: { type: [integer, "null"], minimum: 0 }
+        source: { type: string, minLength: 1, maxLength: 200 }
+        asOf: { anyOf: [{ $ref: "#/components/schemas/Instant" }, { type: "null" }] }
+        horizon: { type: [string, "null"], maxLength: 200 }
+
+    AnalystTargetSection:
+      type: object
+      additionalProperties: false
+      required: [data, cache]
+      properties:
+        data:
+          anyOf: [{ $ref: "#/components/schemas/AnalystTarget" }, { type: "null" }]
+        cache: { $ref: "#/components/schemas/CacheMetadata" }
+
+    EarningsEvent:
+      type: object
+      additionalProperties: false
+      required: [date, isEstimate]
+      properties:
+        date: { $ref: "#/components/schemas/Instant" }
+        isEstimate: { type: [boolean, "null"] }
+
+    EarningsSection:
+      type: object
+      additionalProperties: false
+      required: [events, cache]
+      properties:
+        events:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/EarningsEvent" }
+        cache: { $ref: "#/components/schemas/CacheMetadata" }
+
+    DividendEvent:
+      type: object
+      additionalProperties: false
+      required: [id, exDate, paymentDate, amount, currency]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 200 }
+        exDate: { $ref: "#/components/schemas/Instant" }
+        paymentDate:
+          anyOf: [{ $ref: "#/components/schemas/Instant" }, { type: "null" }]
+        amount: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+
+    DividendAnnualTotal:
+      type: object
+      additionalProperties: false
+      required: [year, amount, currency, classification]
+      properties:
+        year: { type: integer, minimum: 1900, maximum: 9999 }
+        amount: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        classification: { type: string, const: CALCULATED }
+
+    DividendSection:
+      type: object
+      additionalProperties: false
+      required: [events, annualTotals, recordedYearCount, consecutivePaymentYears, cache]
+      properties:
+        events:
+          type: array
+          maxItems: 5000
+          items: { $ref: "#/components/schemas/DividendEvent" }
+        annualTotals:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/DividendAnnualTotal" }
+        recordedYearCount: { type: integer, minimum: 0 }
+        consecutivePaymentYears: { type: integer, minimum: 0 }
+        cache: { $ref: "#/components/schemas/CacheMetadata" }
+
+    AssetSearchResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [query, candidates, cache]
+          properties:
+            query: { type: string, minLength: 1, maxLength: 100 }
+            candidates:
+              type: array
+              maxItems: 20
+              items: { $ref: "#/components/schemas/AssetCandidate" }
+            cache: { $ref: "#/components/schemas/CacheMetadata" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    AssetDetailResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [asset, quote, fundamentals, analystTarget, earnings, dividends]
+          properties:
+            asset: { $ref: "#/components/schemas/Asset" }
+            quote: { $ref: "#/components/schemas/MarketQuoteSection" }
+            fundamentals: { $ref: "#/components/schemas/FundamentalSection" }
+            analystTarget: { $ref: "#/components/schemas/AnalystTargetSection" }
+            earnings: { $ref: "#/components/schemas/EarningsSection" }
+            dividends: { $ref: "#/components/schemas/DividendSection" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    ChartRange:
+      type: string
+      enum: [ONE_MONTH, THREE_MONTHS, SIX_MONTHS, YEAR_TO_DATE, ONE_YEAR, FIVE_YEARS, MAX]
+
+    ChartInterval:
+      type: string
+      enum: [1m, 2m, 5m, 15m, 30m, 60m, 90m, 1h, 1d, 5d, 1wk, 1mo, 3mo]
+      default: 1d
+
+    ChartBar:
+      type: object
+      additionalProperties: false
+      required: [time, open, high, low, close, adjustedClose, volume]
+      properties:
+        time: { $ref: "#/components/schemas/Instant" }
+        open: { $ref: "#/components/schemas/Decimal" }
+        high: { $ref: "#/components/schemas/Decimal" }
+        low: { $ref: "#/components/schemas/Decimal" }
+        close: { $ref: "#/components/schemas/Decimal" }
+        adjustedClose:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        volume:
+          anyOf: [{ $ref: "#/components/schemas/NonNegativeDecimal" }, { type: "null" }]
+
+    SplitEvent:
+      type: object
+      additionalProperties: false
+      required: [id, date, numerator, denominator]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 200 }
+        date: { $ref: "#/components/schemas/Instant" }
+        numerator: { $ref: "#/components/schemas/PositiveDecimal" }
+        denominator: { $ref: "#/components/schemas/PositiveDecimal" }
+
+    ChartResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required:
+            - assetId
+            - currency
+            - exchangeTimezone
+            - range
+            - interval
+            - priceBasis
+            - bars
+            - dividends
+            - splits
+            - cache
+          properties:
+            assetId: { $ref: "#/components/schemas/PortableId" }
+            currency: { $ref: "#/components/schemas/CurrencyCode" }
+            exchangeTimezone: { type: string, minLength: 1, maxLength: 100 }
+            range: { $ref: "#/components/schemas/ChartRange" }
+            interval: { $ref: "#/components/schemas/ChartInterval" }
+            priceBasis: { type: string, enum: [RAW, ADJUSTED] }
+            bars:
+              type: array
+              maxItems: 100000
+              items: { $ref: "#/components/schemas/ChartBar" }
+            dividends:
+              type: array
+              maxItems: 5000
+              items: { $ref: "#/components/schemas/DividendEvent" }
+            splits:
+              type: array
+              maxItems: 1000
+              items: { $ref: "#/components/schemas/SplitEvent" }
+            cache: { $ref: "#/components/schemas/CacheMetadata" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    NewsItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - headline
+        - publisher
+        - publishedAt
+        - summary
+        - articleUrl
+        - articleHost
+        - thumbnailUrl
+        - source
+        - classification
+      properties:
+        id: { type: string, minLength: 1, maxLength: 200 }
+        headline: { type: string, minLength: 1, maxLength: 500 }
+        publisher: { type: string, minLength: 1, maxLength: 200 }
+        publishedAt: { $ref: "#/components/schemas/Instant" }
+        summary: { type: [string, "null"], maxLength: 4000 }
+        articleUrl: { type: string, format: uri, pattern: "^https://" }
+        articleHost: { type: string, minLength: 1, maxLength: 253 }
+        thumbnailUrl: { type: [string, "null"], format: uri, pattern: "^https://" }
+        source: { type: string, minLength: 1, maxLength: 200 }
+        classification: { type: string, const: PROVIDER_SOURCED }
+
+    NewsResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [assetId, items, cache]
+          properties:
+            assetId: { $ref: "#/components/schemas/PortableId" }
+            items:
+              type: array
+              maxItems: 50
+              items: { $ref: "#/components/schemas/NewsItem" }
+            cache: { $ref: "#/components/schemas/CacheMetadata" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    RefreshSection:
+      type: string
+      enum: [QUOTE, CHART, FUNDAMENTALS, DIVIDENDS, ANALYST_TARGETS, EARNINGS, NEWS]
+
+    RefreshAssetRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        sections:
+          type: array
+          uniqueItems: true
+          minItems: 1
+          maxItems: 7
+          items: { $ref: "#/components/schemas/RefreshSection" }
+
+    RefreshWatchlistRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        visibleAssetIds:
+          type: array
+          uniqueItems: true
+          maxItems: 500
+          items: { $ref: "#/components/schemas/PortableId" }
+
+    RefreshOutcome:
+      type: object
+      additionalProperties: false
+      required: [assetId, section, outcome, cache]
+      properties:
+        assetId: { $ref: "#/components/schemas/PortableId" }
+        section: { $ref: "#/components/schemas/RefreshSection" }
+        outcome: { type: string, enum: [REFRESHED, JOINED_IN_FLIGHT, RETAINED_STALE, UNAVAILABLE] }
+        cache: { $ref: "#/components/schemas/CacheMetadata" }
+
+    RefreshResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [outcomes]
+          properties:
+            outcomes:
+              type: array
+              maxItems: 3000
+              items: { $ref: "#/components/schemas/RefreshOutcome" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    WatchlistItem:
+      type: object
+      additionalProperties: false
+      required: [asset, order, addedAt, quote]
+      properties:
+        asset: { $ref: "#/components/schemas/Asset" }
+        order: { type: integer, minimum: 0 }
+        addedAt: { $ref: "#/components/schemas/Instant" }
+        quote: { $ref: "#/components/schemas/MarketQuoteSection" }
+
+    WatchlistSnapshot:
+      type: object
+      additionalProperties: false
+      required: [items, version, updatedAt]
+      properties:
+        items:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/WatchlistItem" }
+        version: { $ref: "#/components/schemas/PortableVersion" }
+        updatedAt: { $ref: "#/components/schemas/Instant" }
+
+    WatchlistResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: { $ref: "#/components/schemas/WatchlistSnapshot" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    WatchlistItemResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: { $ref: "#/components/schemas/WatchlistItem" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    AddWatchlistItemRequest:
+      type: object
+      additionalProperties: false
+      required: [assetId]
+      properties:
+        assetId: { $ref: "#/components/schemas/PortableId" }
+
+    ReplaceWatchlistOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [assetIds]
+      properties:
+        assetIds:
+          type: array
+          uniqueItems: true
+          maxItems: 500
+          items: { $ref: "#/components/schemas/PortableId" }
+
+    MoneyAmount:
+      type: object
+      additionalProperties: false
+      required: [amount, currency]
+      properties:
+        amount: { $ref: "#/components/schemas/Decimal" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+
+    NullableMoneyAmount:
+      type: object
+      additionalProperties: false
+      required: [amount, currency]
+      properties:
+        amount:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+
+    NativeSubtotal:
+      type: object
+      additionalProperties: false
+      required:
+        - currency
+        - marketValue
+        - costBasis
+        - unrealizedResult
+        - realizedResult
+        - dailyMovement
+        - complete
+      properties:
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        marketValue:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        costBasis: { $ref: "#/components/schemas/Decimal" }
+        unrealizedResult:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        realizedResult: { $ref: "#/components/schemas/Decimal" }
+        dailyMovement:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        complete: { type: boolean }
+
+    FxConversion:
+      type: object
+      additionalProperties: false
+      required:
+        - fromCurrency
+        - toCurrency
+        - providerSymbol
+        - rate
+        - direction
+        - sourceTimestamp
+        - cache
+      properties:
+        fromCurrency: { $ref: "#/components/schemas/CurrencyCode" }
+        toCurrency: { $ref: "#/components/schemas/CurrencyCode" }
+        providerSymbol: { type: string, minLength: 1, maxLength: 32 }
+        rate: { $ref: "#/components/schemas/PositiveDecimal" }
+        direction: { type: string, enum: [DIRECT, INVERTED] }
+        sourceTimestamp:
+          anyOf: [{ $ref: "#/components/schemas/Instant" }, { type: "null" }]
+        cache: { $ref: "#/components/schemas/CacheMetadata" }
+
+    BaseCurrencyAggregate:
+      type: object
+      additionalProperties: false
+      required:
+        - baseCurrency
+        - marketValue
+        - costBasis
+        - unrealizedResult
+        - realizedResult
+        - dailyMovement
+        - complete
+        - missingCurrencies
+        - conversions
+      properties:
+        baseCurrency: { $ref: "#/components/schemas/CurrencyCode" }
+        marketValue:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        costBasis:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        unrealizedResult:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        realizedResult:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        dailyMovement:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        complete: { type: boolean }
+        missingCurrencies:
+          type: array
+          uniqueItems: true
+          maxItems: 50
+          items: { $ref: "#/components/schemas/CurrencyCode" }
+        conversions:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/FxConversion" }
+
+    CurrentPosition:
+      type: object
+      additionalProperties: false
+      required:
+        - asset
+        - quantity
+        - averageUnitCost
+        - costBasis
+        - realizedResult
+        - currentPrice
+        - marketValue
+        - unrealizedResult
+        - unrealizedResultPercent
+        - dailyMovement
+        - currency
+        - quote
+        - ledgerVersion
+      properties:
+        asset: { $ref: "#/components/schemas/Asset" }
+        quantity: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        averageUnitCost: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        costBasis: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        realizedResult: { $ref: "#/components/schemas/Decimal" }
+        currentPrice:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        marketValue:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        unrealizedResult:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        unrealizedResultPercent:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        dailyMovement:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        quote: { $ref: "#/components/schemas/MarketQuoteSection" }
+        ledgerVersion: { $ref: "#/components/schemas/PortableVersion" }
+
+    PortfolioSnapshot:
+      type: object
+      additionalProperties: false
+      required: [positions, nativeSubtotals, baseAggregate, version, calculatedAt]
+      properties:
+        positions:
+          type: array
+          maxItems: 10000
+          items: { $ref: "#/components/schemas/CurrentPosition" }
+        nativeSubtotals:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/NativeSubtotal" }
+        baseAggregate: { $ref: "#/components/schemas/BaseCurrencyAggregate" }
+        version: { $ref: "#/components/schemas/PortableVersion" }
+        calculatedAt: { $ref: "#/components/schemas/Instant" }
+
+    PortfolioResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: { $ref: "#/components/schemas/PortfolioSnapshot" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    LedgerEventType:
+      type: string
+      enum: [BUY, SELL, POSITION_SNAPSHOT]
+
+    BuyEventInput:
+      type: object
+      additionalProperties: false
+      required: [eventType, quantity, unitPrice, currency, fees, effectiveAt, noteMarkdown]
+      properties:
+        eventType: { type: string, const: BUY }
+        quantity: { $ref: "#/components/schemas/PositiveDecimal" }
+        unitPrice: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        fees: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        effectiveAt: { $ref: "#/components/schemas/Instant" }
+        noteMarkdown: { type: [string, "null"], maxLength: 8192 }
+
+    SellEventInput:
+      type: object
+      additionalProperties: false
+      required: [eventType, quantity, unitPrice, currency, fees, effectiveAt, noteMarkdown]
+      properties:
+        eventType: { type: string, const: SELL }
+        quantity: { $ref: "#/components/schemas/PositiveDecimal" }
+        unitPrice: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        fees: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        effectiveAt: { $ref: "#/components/schemas/Instant" }
+        noteMarkdown: { type: [string, "null"], maxLength: 8192 }
+
+    SnapshotEventInput:
+      type: object
+      additionalProperties: false
+      required:
+        - eventType
+        - quantity
+        - averageUnitCost
+        - currency
+        - effectiveAt
+        - noteMarkdown
+        - resetConfirmed
+      properties:
+        eventType: { type: string, const: POSITION_SNAPSHOT }
+        quantity: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        averageUnitCost: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        effectiveAt: { $ref: "#/components/schemas/Instant" }
+        noteMarkdown: { type: [string, "null"], maxLength: 8192 }
+        resetConfirmed:
+          type: boolean
+          description: Must be true when existing ledger history makes this a reset.
+
+    CreateLedgerEventRequest:
+      oneOf:
+        - $ref: "#/components/schemas/BuyEventInput"
+        - $ref: "#/components/schemas/SellEventInput"
+        - $ref: "#/components/schemas/SnapshotEventInput"
+      discriminator:
+        propertyName: eventType
+        mapping:
+          BUY: "#/components/schemas/BuyEventInput"
+          SELL: "#/components/schemas/SellEventInput"
+          POSITION_SNAPSHOT: "#/components/schemas/SnapshotEventInput"
+
+    UpdateLedgerEventRequest:
+      oneOf:
+        - $ref: "#/components/schemas/BuyEventInput"
+        - $ref: "#/components/schemas/SellEventInput"
+        - $ref: "#/components/schemas/SnapshotEventInput"
+      discriminator:
+        propertyName: eventType
+        mapping:
+          BUY: "#/components/schemas/BuyEventInput"
+          SELL: "#/components/schemas/SellEventInput"
+          POSITION_SNAPSHOT: "#/components/schemas/SnapshotEventInput"
+
+    LedgerEventAudit:
+      type: object
+      additionalProperties: false
+      required:
+        - quantityBefore
+        - quantityChange
+        - quantityAfter
+        - costBasisBefore
+        - costBasisChange
+        - costBasisAfter
+        - averageCostBefore
+        - averageCostAfter
+        - netProceeds
+        - soldCostBasis
+        - realizedChange
+        - realizedAfter
+      properties:
+        quantityBefore: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        quantityChange: { $ref: "#/components/schemas/Decimal" }
+        quantityAfter: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        costBasisBefore: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        costBasisChange: { $ref: "#/components/schemas/Decimal" }
+        costBasisAfter: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        averageCostBefore: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        averageCostAfter: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        netProceeds:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        soldCostBasis:
+          anyOf: [{ $ref: "#/components/schemas/NonNegativeDecimal" }, { type: "null" }]
+        realizedChange: { $ref: "#/components/schemas/Decimal" }
+        realizedAfter: { $ref: "#/components/schemas/Decimal" }
+
+    LedgerEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - assetId
+        - eventType
+        - quantity
+        - unitPrice
+        - averageUnitCost
+        - currency
+        - fees
+        - effectiveAt
+        - stableOrder
+        - noteMarkdown
+        - classification
+        - importBatchId
+        - realizedResult
+        - audit
+        - createdAt
+        - updatedAt
+        - version
+      properties:
+        id: { $ref: "#/components/schemas/PortableId" }
+        assetId: { $ref: "#/components/schemas/PortableId" }
+        eventType: { $ref: "#/components/schemas/LedgerEventType" }
+        quantity: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        unitPrice:
+          anyOf: [{ $ref: "#/components/schemas/NonNegativeDecimal" }, { type: "null" }]
+        averageUnitCost:
+          anyOf: [{ $ref: "#/components/schemas/NonNegativeDecimal" }, { type: "null" }]
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        fees: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        effectiveAt: { $ref: "#/components/schemas/Instant" }
+        stableOrder: { type: integer, minimum: 0 }
+        noteMarkdown: { type: [string, "null"], maxLength: 8192 }
+        classification: { type: string, const: USER_ENTERED }
+        importBatchId:
+          anyOf: [{ $ref: "#/components/schemas/PortableId" }, { type: "null" }]
+        realizedResult:
+          anyOf: [{ $ref: "#/components/schemas/Decimal" }, { type: "null" }]
+        audit: { $ref: "#/components/schemas/LedgerEventAudit" }
+        createdAt: { $ref: "#/components/schemas/Instant" }
+        updatedAt: { $ref: "#/components/schemas/Instant" }
+        version: { $ref: "#/components/schemas/PortableVersion" }
+
+    LedgerEventsResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [assetId, events, version]
+          properties:
+            assetId: { $ref: "#/components/schemas/PortableId" }
+            events:
+              type: array
+              maxItems: 100000
+              items: { $ref: "#/components/schemas/LedgerEvent" }
+            version: { $ref: "#/components/schemas/PortableVersion" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    LedgerMutationResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [event, position, watchlistMembershipAdded]
+          properties:
+            event: { $ref: "#/components/schemas/LedgerEvent" }
+            position: { $ref: "#/components/schemas/CurrentPosition" }
+            watchlistMembershipAdded: { type: boolean }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    LedgerDeleteResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [deletedEventId, position]
+          properties:
+            deletedEventId: { $ref: "#/components/schemas/PortableId" }
+            position:
+              anyOf: [{ $ref: "#/components/schemas/CurrentPosition" }, { type: "null" }]
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    PositionThesis:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - assetId
+        - entryRationaleMarkdown
+        - fundamentalThesisMarkdown
+        - technicalSetupMarkdown
+        - risksMarkdown
+        - intendedHoldingPeriod
+        - exitConditionsMarkdown
+        - invalidationConditionsMarkdown
+        - reviewDate
+        - classification
+        - createdAt
+        - updatedAt
+        - version
+      properties:
+        id: { $ref: "#/components/schemas/PortableId" }
+        assetId: { $ref: "#/components/schemas/PortableId" }
+        entryRationaleMarkdown: { type: [string, "null"], maxLength: 8192 }
+        fundamentalThesisMarkdown: { type: [string, "null"], maxLength: 8192 }
+        technicalSetupMarkdown: { type: [string, "null"], maxLength: 8192 }
+        risksMarkdown: { type: [string, "null"], maxLength: 8192 }
+        intendedHoldingPeriod: { type: [string, "null"], maxLength: 200 }
+        exitConditionsMarkdown: { type: [string, "null"], maxLength: 8192 }
+        invalidationConditionsMarkdown: { type: [string, "null"], maxLength: 8192 }
+        reviewDate:
+          anyOf: [{ $ref: "#/components/schemas/LocalDate" }, { type: "null" }]
+        classification: { type: string, const: USER_ENTERED }
+        createdAt: { $ref: "#/components/schemas/Instant" }
+        updatedAt: { $ref: "#/components/schemas/Instant" }
+        version: { $ref: "#/components/schemas/PortableVersion" }
+
+    PutThesisRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - entryRationaleMarkdown
+        - fundamentalThesisMarkdown
+        - technicalSetupMarkdown
+        - risksMarkdown
+        - intendedHoldingPeriod
+        - exitConditionsMarkdown
+        - invalidationConditionsMarkdown
+        - reviewDate
+      properties:
+        entryRationaleMarkdown: { type: [string, "null"], maxLength: 8192 }
+        fundamentalThesisMarkdown: { type: [string, "null"], maxLength: 8192 }
+        technicalSetupMarkdown: { type: [string, "null"], maxLength: 8192 }
+        risksMarkdown: { type: [string, "null"], maxLength: 8192 }
+        intendedHoldingPeriod: { type: [string, "null"], maxLength: 200 }
+        exitConditionsMarkdown: { type: [string, "null"], maxLength: 8192 }
+        invalidationConditionsMarkdown: { type: [string, "null"], maxLength: 8192 }
+        reviewDate:
+          anyOf: [{ $ref: "#/components/schemas/LocalDate" }, { type: "null" }]
+
+    ThesisResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          anyOf: [{ $ref: "#/components/schemas/PositionThesis" }, { type: "null" }]
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    TargetStatus:
+      type: string
+      enum: [ACTIVE, MET, CANCELLED]
+
+    PersonalTargetInput:
+      type: object
+      additionalProperties: false
+      required: [value, currency, targetAt, horizon, status, notesMarkdown]
+      properties:
+        value: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        targetAt:
+          anyOf: [{ $ref: "#/components/schemas/Instant" }, { type: "null" }]
+        horizon: { type: [string, "null"], maxLength: 200 }
+        status: { $ref: "#/components/schemas/TargetStatus" }
+        notesMarkdown: { type: [string, "null"], maxLength: 8192 }
+
+    PersonalTarget:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - assetId
+        - value
+        - currency
+        - targetAt
+        - horizon
+        - status
+        - notesMarkdown
+        - classification
+        - createdAt
+        - updatedAt
+        - version
+      properties:
+        id: { $ref: "#/components/schemas/PortableId" }
+        assetId: { $ref: "#/components/schemas/PortableId" }
+        value: { $ref: "#/components/schemas/NonNegativeDecimal" }
+        currency: { $ref: "#/components/schemas/CurrencyCode" }
+        targetAt:
+          anyOf: [{ $ref: "#/components/schemas/Instant" }, { type: "null" }]
+        horizon: { type: [string, "null"], maxLength: 200 }
+        status: { $ref: "#/components/schemas/TargetStatus" }
+        notesMarkdown: { type: [string, "null"], maxLength: 8192 }
+        classification: { type: string, const: USER_ENTERED }
+        createdAt: { $ref: "#/components/schemas/Instant" }
+        updatedAt: { $ref: "#/components/schemas/Instant" }
+        version: { $ref: "#/components/schemas/PortableVersion" }
+
+    TargetsResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/PersonalTarget" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    TargetResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: { $ref: "#/components/schemas/PersonalTarget" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    PositionDetailResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [position, ledger, thesis, targets]
+          properties:
+            position: { $ref: "#/components/schemas/CurrentPosition" }
+            ledger:
+              type: array
+              maxItems: 100000
+              items: { $ref: "#/components/schemas/LedgerEvent" }
+            thesis:
+              anyOf: [{ $ref: "#/components/schemas/PositionThesis" }, { type: "null" }]
+            targets:
+              type: array
+              maxItems: 1000
+              items: { $ref: "#/components/schemas/PersonalTarget" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    ImportMode:
+      type: string
+      enum: [ADD_NEW_ONLY, RESET_MATCHING]
+
+    AssetTypeHint:
+      type: string
+      enum: [us_stock, sg_stock, forex]
+
+    PastedCsvPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [csvText, mode, fileName, timezone]
+      properties:
+        csvText:
+          type: string
+          minLength: 1
+          maxLength: 1048576
+        mode: { $ref: "#/components/schemas/ImportMode" }
+        fileName: { type: [string, "null"], maxLength: 255 }
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Validated IANA timezone used to interpret date-only values.
+
+    FileCsvPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [file, mode, timezone]
+      properties:
+        file:
+          type: string
+          format: binary
+          contentMediaType: text/csv
+          maxLength: 1048576
+        mode: { $ref: "#/components/schemas/ImportMode" }
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Validated IANA timezone used to interpret date-only values.
+
+    ImportDecision:
+      type: string
+      enum: [CREATE, SKIP_EXISTING, RESET, INVALID]
+
+    ImportValueOrigin:
+      type: string
+      enum: [INPUT, INFERRED, PROVIDER_CONFIRMED, CONFIRMATION_TIME, PENDING]
+
+    ImportPreviewRow:
+      type: object
+      additionalProperties: false
+      required:
+        - rowNumber
+        - originalSymbol
+        - canonicalSymbol
+        - assetId
+        - shares
+        - averageCost
+        - effectiveAt
+        - effectiveAtOrigin
+        - currency
+        - currencyOrigin
+        - assetType
+        - notesPreview
+        - decision
+        - issues
+      properties:
+        rowNumber: { type: integer, minimum: 2, maximum: 1001 }
+        originalSymbol: { type: string, minLength: 1, maxLength: 32 }
+        canonicalSymbol: { type: [string, "null"], maxLength: 32 }
+        assetId:
+          anyOf: [{ $ref: "#/components/schemas/PortableId" }, { type: "null" }]
+        shares:
+          anyOf: [{ $ref: "#/components/schemas/PositiveDecimal" }, { type: "null" }]
+        averageCost:
+          anyOf: [{ $ref: "#/components/schemas/NonNegativeDecimal" }, { type: "null" }]
+        effectiveAt:
+          anyOf: [{ $ref: "#/components/schemas/Instant" }, { type: "null" }]
+        effectiveAtOrigin: { $ref: "#/components/schemas/ImportValueOrigin" }
+        currency:
+          anyOf: [{ $ref: "#/components/schemas/CurrencyCode" }, { type: "null" }]
+        currencyOrigin: { $ref: "#/components/schemas/ImportValueOrigin" }
+        assetType:
+          anyOf: [{ $ref: "#/components/schemas/AssetTypeHint" }, { type: "null" }]
+        notesPreview: { type: [string, "null"], maxLength: 500 }
+        decision: { $ref: "#/components/schemas/ImportDecision" }
+        issues:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/InputIssue" }
+
+    ImportPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - previewToken
+        - expiresAt
+        - contentSha256
+        - mode
+        - safeFileName
+        - dataRowCount
+        - createCount
+        - skipCount
+        - resetCount
+        - invalidCount
+        - canConfirm
+        - rows
+        - issues
+      properties:
+        previewToken: { type: string, minLength: 32, maxLength: 512 }
+        expiresAt: { $ref: "#/components/schemas/Instant" }
+        contentSha256: { type: string, pattern: "^[a-f0-9]{64}$" }
+        mode: { $ref: "#/components/schemas/ImportMode" }
+        safeFileName: { type: [string, "null"], maxLength: 255 }
+        dataRowCount: { type: integer, minimum: 0, maximum: 1000 }
+        createCount: { type: integer, minimum: 0, maximum: 1000 }
+        skipCount: { type: integer, minimum: 0, maximum: 1000 }
+        resetCount: { type: integer, minimum: 0, maximum: 1000 }
+        invalidCount: { type: integer, minimum: 0, maximum: 1000 }
+        canConfirm: { type: boolean }
+        rows:
+          type: array
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/ImportPreviewRow" }
+        issues:
+          type: array
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/InputIssue" }
+
+    ImportPreviewResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: { $ref: "#/components/schemas/ImportPreview" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    ConfirmImportRequest:
+      type: object
+      additionalProperties: false
+      required: [previewToken, contentSha256, csvText, mode, timezone, resetConfirmed]
+      properties:
+        previewToken: { type: string, minLength: 32, maxLength: 512 }
+        contentSha256: { type: string, pattern: "^[a-f0-9]{64}$" }
+        csvText:
+          type: string
+          minLength: 1
+          maxLength: 1048576
+          description: Exact original bounded CSV whose digest was previewed.
+        mode: { $ref: "#/components/schemas/ImportMode" }
+        fileName: { type: [string, "null"], maxLength: 255 }
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Must match the validated IANA timezone used for preview.
+        resetConfirmed:
+          type: boolean
+          description: Must be true for RESET_MATCHING; ignored for ADD_NEW_ONLY.
+
+    ImportBatch:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - safeFileName
+        - contentSha256
+        - mode
+        - status
+        - startedAt
+        - completedAt
+        - sharedBlankDateEffectiveAt
+        - dataRowCount
+        - acceptedCount
+        - skippedCount
+        - resetCount
+        - snapshotCount
+        - buyCount
+        - sellCount
+        - watchlistMembershipCount
+        - createdAssetIds
+        - createdLedgerEventIds
+        - nativeCostBasisByCurrency
+        - issues
+      properties:
+        id: { $ref: "#/components/schemas/PortableId" }
+        safeFileName: { type: [string, "null"], maxLength: 255 }
+        contentSha256: { type: string, pattern: "^[a-f0-9]{64}$" }
+        mode: { $ref: "#/components/schemas/ImportMode" }
+        status: { type: string, enum: [SUCCEEDED, FAILED] }
+        startedAt: { $ref: "#/components/schemas/Instant" }
+        completedAt: { $ref: "#/components/schemas/Instant" }
+        sharedBlankDateEffectiveAt:
+          anyOf: [{ $ref: "#/components/schemas/Instant" }, { type: "null" }]
+        dataRowCount: { type: integer, minimum: 0, maximum: 1000 }
+        acceptedCount: { type: integer, minimum: 0, maximum: 1000 }
+        skippedCount: { type: integer, minimum: 0, maximum: 1000 }
+        resetCount: { type: integer, minimum: 0, maximum: 1000 }
+        snapshotCount: { type: integer, minimum: 0, maximum: 1000 }
+        buyCount: { type: integer, minimum: 0, const: 0 }
+        sellCount: { type: integer, minimum: 0, const: 0 }
+        watchlistMembershipCount: { type: integer, minimum: 0, maximum: 1000 }
+        createdAssetIds:
+          type: array
+          uniqueItems: true
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/PortableId" }
+        createdLedgerEventIds:
+          type: array
+          uniqueItems: true
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/PortableId" }
+        nativeCostBasisByCurrency:
+          type: array
+          maxItems: 32
+          description: Exact native-currency bases; values in different currencies are not added.
+          items: { $ref: "#/components/schemas/MoneyAmount" }
+        issues:
+          type: array
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/InputIssue" }
+
+    ImportConfirmResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: { $ref: "#/components/schemas/ImportBatch" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    ThemePreference:
+      type: string
+      enum: [LIGHT, DARK, SYSTEM]
+
+    Preferences:
+      type: object
+      additionalProperties: false
+      required:
+        - theme
+        - baseCurrency
+        - timezone
+        - selectedRefreshSeconds
+        - watchlistRefreshSeconds
+        - version
+        - updatedAt
+      properties:
+        theme: { $ref: "#/components/schemas/ThemePreference" }
+        baseCurrency: { $ref: "#/components/schemas/CurrencyCode" }
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Validated IANA timezone used for date-only imports.
+        selectedRefreshSeconds:
+          type: integer
+          minimum: 60
+          maximum: 3600
+          default: 60
+        watchlistRefreshSeconds:
+          type: integer
+          minimum: 300
+          maximum: 21600
+          default: 300
+        version: { $ref: "#/components/schemas/PortableVersion" }
+        updatedAt: { $ref: "#/components/schemas/Instant" }
+
+    UpdatePreferencesRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        theme: { $ref: "#/components/schemas/ThemePreference" }
+        baseCurrency: { $ref: "#/components/schemas/CurrencyCode" }
+        timezone: { type: string, minLength: 1, maxLength: 100 }
+        selectedRefreshSeconds:
+          type: integer
+          minimum: 60
+          maximum: 3600
+        watchlistRefreshSeconds:
+          type: integer
+          minimum: 300
+          maximum: 21600
+
+    PreferencesResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: { $ref: "#/components/schemas/Preferences" }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    WatchlistBackupEntry:
+      type: object
+      additionalProperties: false
+      required: [assetId, order, addedAt]
+      properties:
+        assetId: { $ref: "#/components/schemas/PortableId" }
+        order: { type: integer, minimum: 0 }
+        addedAt: { $ref: "#/components/schemas/Instant" }
+
+    ImportBatchProvenance:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          id,
+          safeFileName,
+          contentSha256,
+          mode,
+          status,
+          startedAt,
+          completedAt,
+          dataRowCount,
+          acceptedCount,
+          skippedCount,
+          resetCount,
+        ]
+      properties:
+        id: { $ref: "#/components/schemas/PortableId" }
+        safeFileName: { type: [string, "null"], maxLength: 255 }
+        contentSha256: { type: string, pattern: "^[a-f0-9]{64}$" }
+        mode: { $ref: "#/components/schemas/ImportMode" }
+        status: { type: string, enum: [SUCCEEDED, FAILED] }
+        startedAt: { $ref: "#/components/schemas/Instant" }
+        completedAt:
+          anyOf: [{ $ref: "#/components/schemas/Instant" }, { type: "null" }]
+        dataRowCount: { type: integer, minimum: 0, maximum: 1000 }
+        acceptedCount: { type: integer, minimum: 0, maximum: 1000 }
+        skippedCount: { type: integer, minimum: 0, maximum: 1000 }
+        resetCount: { type: integer, minimum: 0, maximum: 1000 }
+
+    BackupDocument:
+      $ref: "./backup-v1.schema.json"
+
+    BackupFileRequest:
+      type: object
+      additionalProperties: false
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+          contentMediaType: application/json
+          maxLength: 10485760
+
+    RestoreCounts:
+      type: object
+      additionalProperties: false
+      required: [assets, watchlistItems, ledgerEvents, theses, personalTargets, importBatches]
+      properties:
+        assets: { type: integer, minimum: 0, maximum: 10000 }
+        watchlistItems: { type: integer, minimum: 0, maximum: 10000 }
+        ledgerEvents: { type: integer, minimum: 0, maximum: 200000 }
+        theses: { type: integer, minimum: 0, maximum: 10000 }
+        personalTargets: { type: integer, minimum: 0, maximum: 50000 }
+        importBatches: { type: integer, minimum: 0, maximum: 10000 }
+
+    RestorePreviewResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required:
+            [
+              restoreToken,
+              expiresAt,
+              schemaVersion,
+              checksumSha256,
+              counts,
+              targetHasData,
+              replacementConfirmationRequired,
+            ]
+          properties:
+            restoreToken: { type: string, minLength: 32, maxLength: 512 }
+            expiresAt: { $ref: "#/components/schemas/Instant" }
+            schemaVersion: { type: string, const: "1.0" }
+            checksumSha256: { type: string, pattern: "^[a-f0-9]{64}$" }
+            counts: { $ref: "#/components/schemas/RestoreCounts" }
+            targetHasData: { type: boolean }
+            replacementConfirmationRequired: { type: boolean }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    ConfirmRestoreRequest:
+      type: object
+      additionalProperties: false
+      required: [restoreToken, checksumSha256, replaceExistingConfirmed]
+      properties:
+        restoreToken: { type: string, minLength: 32, maxLength: 512 }
+        checksumSha256: { type: string, pattern: "^[a-f0-9]{64}$" }
+        replaceExistingConfirmed: { type: boolean }
+
+    RestoreConfirmResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [restoredAt, schemaVersion, counts, replacedExisting]
+          properties:
+            restoredAt: { $ref: "#/components/schemas/Instant" }
+            schemaVersion: { type: string, const: "1.0" }
+            counts: { $ref: "#/components/schemas/RestoreCounts" }
+            replacedExisting: { type: boolean }
+        meta: { $ref: "#/components/schemas/ResponseMeta" }
+
+    AiCachedQuote:
+      type: object
+      additionalProperties: false
+      required: [assetId, quote, cache, classification]
+      properties:
+        assetId: { $ref: "#/components/schemas/PortableId" }
+        quote:
+          anyOf: [{ $ref: "#/components/schemas/Quote" }, { type: "null" }]
+        cache: { $ref: "#/components/schemas/CacheMetadata" }
+        classification: { type: string, const: PROVIDER_SOURCED }
+
+    AiCachedNews:
+      type: object
+      additionalProperties: false
+      required: [assetId, items, cache, classification]
+      properties:
+        assetId: { $ref: "#/components/schemas/PortableId" }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/NewsItem" }
+        cache: { $ref: "#/components/schemas/CacheMetadata" }
+        classification: { type: string, const: PROVIDER_SOURCED }
+
+    AiContextDocument:
+      $ref: "./ai-context-v1.schema.json"

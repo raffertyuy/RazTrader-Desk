@@ -40,7 +40,25 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+- **Accounting correctness**: Identify the single domain implementation, decimal strategy,
+  event ordering, snapshot semantics, and multi-currency safeguards affected by this feature.
+- **Local-first and zero-cost**: Confirm local startup and core workflows do not require a
+  paid service, cloud account, external authentication, or live provider response.
+- **Architectural boundaries**: Identify provider, normalization, caching, persistence,
+  domain, application-service, transport, and UI boundaries affected by this feature.
+- **Security and privacy**: Record validation and size limits, origin/URL controls,
+  sanitization, sensitive-data handling, and dependency risks.
+- **Test evidence**: Select only the test layers warranted by the affected behavior and risk.
+  Define focused implementation checks and one non-duplicative full/release command set; do not
+  run aggregate commands after their constituents or require browser/build/audit gates when the
+  changed boundary does not need them.
+- **Accessible and honest desktop UX**: Define the supported desktop viewport, persistent
+  workspace hierarchy, information density, keyboard behavior, themes, focus and contrast,
+  non-color indicators, data provenance/freshness, degraded states, and legacy-PWA cleanup.
+
+An unaffected gate MAY be marked `N/A` with one concrete sentence; do not invent requirements or
+tasks for it. Any violation MUST be justified in Complexity Tracking and approved by a
+constitution amendment when it contradicts a non-negotiable principle.
 
 ## Project Structure
 

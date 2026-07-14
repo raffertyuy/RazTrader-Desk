@@ -1,0 +1,90 @@
+.money,
+.change,
+.extended {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.money,
+.changeAmount,
+.percent {
+  white-space: nowrap;
+}
+
+.missing,
+.unavailable,
+.notApplicable,
+.extendedReason,
+.extendedContext {
+  color: var(--text-muted);
+}
+
+.missing {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.change {
+  display: inline-flex;
+  align-items: baseline;
+  column-gap: 4px;
+  white-space: nowrap;
+}
+
+.directionIcon,
+.directionLabel {
+  font-weight: 700;
+}
+
+.directionIcon {
+  font-size: 0.75em;
+}
+
+.directionLabel {
+  font-size: var(--font-meta);
+}
+
+.gain {
+  color: var(--positive);
+}
+
+.loss {
+  color: var(--negative);
+}
+
+.unchanged {
+  color: var(--text-muted);
+}
+
+.extended {
+  display: inline-grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.extendedValues {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.extendedReason,
+.extendedContext {
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.unavailable,
+.notApplicable {
+  font-size: var(--font-meta);
+}
+
+.extendedCompact {
+  max-width: 260px;
+  font-size: var(--font-meta);
+}
+
+.extendedCompact .extendedValues {
+  display: grid;
+  gap: 2px;
+}

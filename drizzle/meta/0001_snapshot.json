@@ -1,0 +1,1423 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "ad08c233-fc10-44a9-aae7-bf78041c2438",
+  "prevId": "98a1e9c3-80b1-4d57-8005-9facc0451504",
+  "tables": {
+    "assets": {
+      "name": "assets",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "display_symbol": {
+          "name": "display_symbol",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "provider_symbol": {
+          "name": "provider_symbol",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "asset_type": {
+          "name": "asset_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "exchange_code": {
+          "name": "exchange_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "exchange_name": {
+          "name": "exchange_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "exchange_timezone": {
+          "name": "exchange_timezone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "native_currency": {
+          "name": "native_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "metadata_source": {
+          "name": "metadata_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "enrichment_status": {
+          "name": "enrichment_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "enrichment_error_code": {
+          "name": "enrichment_error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at_ms": {
+          "name": "created_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at_ms": {
+          "name": "updated_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "assets_provider_symbol_unique": {
+          "name": "assets_provider_symbol_unique",
+          "columns": [
+            "provider",
+            "provider_symbol"
+          ],
+          "isUnique": true
+        },
+        "assets_display_symbol_idx": {
+          "name": "assets_display_symbol_idx",
+          "columns": [
+            "display_symbol"
+          ],
+          "isUnique": false
+        },
+        "assets_enrichment_status_updated_idx": {
+          "name": "assets_enrichment_status_updated_idx",
+          "columns": [
+            "enrichment_status",
+            "updated_at_ms"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "assets_id_uuid_check": {
+          "name": "assets_id_uuid_check",
+          "value": "length(\"assets\".\"id\") = 36\n    AND \"assets\".\"id\" = lower(\"assets\".\"id\")\n    AND substr(\"assets\".\"id\", 9, 1) = '-'\n    AND substr(\"assets\".\"id\", 14, 1) = '-'\n    AND substr(\"assets\".\"id\", 19, 1) = '-'\n    AND substr(\"assets\".\"id\", 24, 1) = '-'\n    AND replace(\"assets\".\"id\", '-', '') NOT GLOB '*[^0-9a-f]*'"
+        },
+        "assets_display_symbol_check": {
+          "name": "assets_display_symbol_check",
+          "value": "length(\"assets\".\"display_symbol\") > 0 AND length(\"assets\".\"display_symbol\") <= 32"
+        },
+        "assets_provider_symbol_check": {
+          "name": "assets_provider_symbol_check",
+          "value": "length(\"assets\".\"provider_symbol\") > 0 AND length(\"assets\".\"provider_symbol\") <= 32\n        AND \"assets\".\"provider_symbol\" = upper(\"assets\".\"provider_symbol\")\n        AND \"assets\".\"provider_symbol\" NOT GLOB '*[^A-Z0-9.^=_-]*'"
+        },
+        "assets_name_length_check": {
+          "name": "assets_name_length_check",
+          "value": "(\"assets\".\"name\" IS NULL OR (length(\"assets\".\"name\") <= 256))"
+        },
+        "assets_type_check": {
+          "name": "assets_type_check",
+          "value": "\"assets\".\"asset_type\" IN ('US_STOCK', 'US_ETF', 'SG_STOCK', 'SG_ETF', 'FOREX', 'UNKNOWN')"
+        },
+        "assets_exchange_code_check": {
+          "name": "assets_exchange_code_check",
+          "value": "(\"assets\".\"exchange_code\" IS NULL OR (length(\"assets\".\"exchange_code\") <= 32))"
+        },
+        "assets_exchange_name_check": {
+          "name": "assets_exchange_name_check",
+          "value": "(\"assets\".\"exchange_name\" IS NULL OR (length(\"assets\".\"exchange_name\") <= 128))"
+        },
+        "assets_exchange_timezone_check": {
+          "name": "assets_exchange_timezone_check",
+          "value": "(\"assets\".\"exchange_timezone\" IS NULL OR (length(\"assets\".\"exchange_timezone\") > 0 AND length(\"assets\".\"exchange_timezone\") <= 64))"
+        },
+        "assets_currency_check": {
+          "name": "assets_currency_check",
+          "value": "length(\"assets\".\"native_currency\") = 3 AND \"assets\".\"native_currency\" GLOB '[A-Z][A-Z][A-Z]'"
+        },
+        "assets_provider_check": {
+          "name": "assets_provider_check",
+          "value": "\"assets\".\"provider\" IN ('YAHOO', 'FIXTURE')"
+        },
+        "assets_provider_id_check": {
+          "name": "assets_provider_id_check",
+          "value": "(\"assets\".\"provider_id\" IS NULL OR (length(\"assets\".\"provider_id\") <= 128))"
+        },
+        "assets_metadata_source_check": {
+          "name": "assets_metadata_source_check",
+          "value": "\"assets\".\"metadata_source\" IN ('USER', 'INFERRED', 'PROVIDER')"
+        },
+        "assets_enrichment_status_check": {
+          "name": "assets_enrichment_status_check",
+          "value": "\"assets\".\"enrichment_status\" IN ('PENDING', 'RESOLVED', 'FAILED')"
+        },
+        "assets_enrichment_error_code_check": {
+          "name": "assets_enrichment_error_code_check",
+          "value": "(\"assets\".\"enrichment_error_code\" IS NULL OR (length(\"assets\".\"enrichment_error_code\") <= 100))"
+        },
+        "assets_timestamp_order_check": {
+          "name": "assets_timestamp_order_check",
+          "value": "\"assets\".\"created_at_ms\" >= 0 AND \"assets\".\"updated_at_ms\" >= \"assets\".\"created_at_ms\""
+        }
+      }
+    },
+    "idempotency_records": {
+      "name": "idempotency_records",
+      "columns": {
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key_hash": {
+          "name": "key_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status_code": {
+          "name": "status_code",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "response_json": {
+          "name": "response_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at_ms": {
+          "name": "created_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at_ms": {
+          "name": "expires_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idempotency_records_expires_idx": {
+          "name": "idempotency_records_expires_idx",
+          "columns": [
+            "expires_at_ms"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "idempotency_records_scope_key_pk": {
+          "columns": [
+            "scope",
+            "key_hash"
+          ],
+          "name": "idempotency_records_scope_key_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "idempotency_records_scope_check": {
+          "name": "idempotency_records_scope_check",
+          "value": "length(\"idempotency_records\".\"scope\") > 0 AND length(\"idempotency_records\".\"scope\") <= 100"
+        },
+        "idempotency_records_key_hash_check": {
+          "name": "idempotency_records_key_hash_check",
+          "value": "length(\"idempotency_records\".\"key_hash\") = 64\n    AND \"idempotency_records\".\"key_hash\" = lower(\"idempotency_records\".\"key_hash\")\n    AND \"idempotency_records\".\"key_hash\" NOT GLOB '*[^0-9a-f]*'"
+        },
+        "idempotency_records_request_hash_check": {
+          "name": "idempotency_records_request_hash_check",
+          "value": "length(\"idempotency_records\".\"request_hash\") = 64\n    AND \"idempotency_records\".\"request_hash\" = lower(\"idempotency_records\".\"request_hash\")\n    AND \"idempotency_records\".\"request_hash\" NOT GLOB '*[^0-9a-f]*'"
+        },
+        "idempotency_records_state_check": {
+          "name": "idempotency_records_state_check",
+          "value": "\"idempotency_records\".\"state\" IN ('PENDING', 'COMPLETED')"
+        },
+        "idempotency_records_expiry_check": {
+          "name": "idempotency_records_expiry_check",
+          "value": "\"idempotency_records\".\"created_at_ms\" >= 0\n        AND \"idempotency_records\".\"expires_at_ms\" > \"idempotency_records\".\"created_at_ms\"\n        AND \"idempotency_records\".\"expires_at_ms\" - \"idempotency_records\".\"created_at_ms\" <= 86400000"
+        },
+        "idempotency_records_response_check": {
+          "name": "idempotency_records_response_check",
+          "value": "(\n          \"idempotency_records\".\"state\" = 'PENDING'\n          AND \"idempotency_records\".\"status_code\" IS NULL\n          AND \"idempotency_records\".\"response_json\" IS NULL\n        ) OR (\n          \"idempotency_records\".\"state\" = 'COMPLETED'\n          AND \"idempotency_records\".\"status_code\" BETWEEN 200 AND 299\n          AND \"idempotency_records\".\"response_json\" IS NOT NULL\n          AND length(CAST(\"idempotency_records\".\"response_json\" AS BLOB)) <= 262144\n          AND json_valid(\"idempotency_records\".\"response_json\")\n        )"
+        }
+      }
+    },
+    "import_batches": {
+      "name": "import_batches",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "original_filename": {
+          "name": "original_filename",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "content_sha256": {
+          "name": "content_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "timezone": {
+          "name": "timezone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "started_at_ms": {
+          "name": "started_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "completed_at_ms": {
+          "name": "completed_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "shared_blank_date_effective_at_ms": {
+          "name": "shared_blank_date_effective_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "total_rows": {
+          "name": "total_rows",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "accepted_rows": {
+          "name": "accepted_rows",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "skipped_rows": {
+          "name": "skipped_rows",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reset_rows": {
+          "name": "reset_rows",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "error_rows": {
+          "name": "error_rows",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "snapshot_count": {
+          "name": "snapshot_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "buy_count": {
+          "name": "buy_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sell_count": {
+          "name": "sell_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "watchlist_membership_count": {
+          "name": "watchlist_membership_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "warning_count": {
+          "name": "warning_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "native_cost_basis_json": {
+          "name": "native_cost_basis_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "safe_error_summary_json": {
+          "name": "safe_error_summary_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at_ms": {
+          "name": "created_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "import_batches_digest_mode_completed_idx": {
+          "name": "import_batches_digest_mode_completed_idx",
+          "columns": [
+            "content_sha256",
+            "mode",
+            "completed_at_ms"
+          ],
+          "isUnique": false
+        },
+        "import_batches_status_completed_idx": {
+          "name": "import_batches_status_completed_idx",
+          "columns": [
+            "status",
+            "completed_at_ms"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "import_batches_id_uuid_check": {
+          "name": "import_batches_id_uuid_check",
+          "value": "length(\"import_batches\".\"id\") = 36\n    AND \"import_batches\".\"id\" = lower(\"import_batches\".\"id\")\n    AND substr(\"import_batches\".\"id\", 9, 1) = '-'\n    AND substr(\"import_batches\".\"id\", 14, 1) = '-'\n    AND substr(\"import_batches\".\"id\", 19, 1) = '-'\n    AND substr(\"import_batches\".\"id\", 24, 1) = '-'\n    AND replace(\"import_batches\".\"id\", '-', '') NOT GLOB '*[^0-9a-f]*'"
+        },
+        "import_batches_filename_check": {
+          "name": "import_batches_filename_check",
+          "value": "\"import_batches\".\"original_filename\" IS NULL OR (\n        length(\"import_batches\".\"original_filename\") > 0 AND length(\"import_batches\".\"original_filename\") <= 255\n        AND \"import_batches\".\"original_filename\" NOT LIKE '%/%'\n        AND instr(\"import_batches\".\"original_filename\", char(92)) = 0\n      )"
+        },
+        "import_batches_digest_check": {
+          "name": "import_batches_digest_check",
+          "value": "length(\"import_batches\".\"content_sha256\") = 64\n    AND \"import_batches\".\"content_sha256\" = lower(\"import_batches\".\"content_sha256\")\n    AND \"import_batches\".\"content_sha256\" NOT GLOB '*[^0-9a-f]*'"
+        },
+        "import_batches_mode_check": {
+          "name": "import_batches_mode_check",
+          "value": "\"import_batches\".\"mode\" IN ('ADD_NEW_ONLY', 'RESET_MATCHING')"
+        },
+        "import_batches_status_check": {
+          "name": "import_batches_status_check",
+          "value": "\"import_batches\".\"status\" IN ('SUCCEEDED', 'FAILED')"
+        },
+        "import_batches_timezone_check": {
+          "name": "import_batches_timezone_check",
+          "value": "length(\"import_batches\".\"timezone\") > 0 AND length(\"import_batches\".\"timezone\") <= 64"
+        },
+        "import_batches_timestamp_order_check": {
+          "name": "import_batches_timestamp_order_check",
+          "value": "\"import_batches\".\"started_at_ms\" >= 0\n        AND \"import_batches\".\"completed_at_ms\" >= \"import_batches\".\"started_at_ms\"\n        AND (\"import_batches\".\"shared_blank_date_effective_at_ms\" IS NULL OR \"import_batches\".\"shared_blank_date_effective_at_ms\" >= 0)\n        AND \"import_batches\".\"created_at_ms\" >= 0"
+        },
+        "import_batches_counts_check": {
+          "name": "import_batches_counts_check",
+          "value": "\"import_batches\".\"total_rows\" BETWEEN 0 AND 1000\n        AND \"import_batches\".\"accepted_rows\" BETWEEN 0 AND 1000\n        AND \"import_batches\".\"skipped_rows\" BETWEEN 0 AND 1000\n        AND \"import_batches\".\"reset_rows\" BETWEEN 0 AND 1000\n        AND \"import_batches\".\"error_rows\" BETWEEN 0 AND 1000\n        AND \"import_batches\".\"snapshot_count\" BETWEEN 0 AND 1000\n        AND \"import_batches\".\"buy_count\" = 0\n        AND \"import_batches\".\"sell_count\" = 0\n        AND \"import_batches\".\"watchlist_membership_count\" BETWEEN 0 AND 1000\n        AND \"import_batches\".\"warning_count\" BETWEEN 0 AND 1000\n        AND \"import_batches\".\"accepted_rows\" + \"import_batches\".\"skipped_rows\" + \"import_batches\".\"error_rows\" <= \"import_batches\".\"total_rows\"\n        AND \"import_batches\".\"snapshot_count\" <= \"import_batches\".\"accepted_rows\""
+        },
+        "import_batches_native_summary_check": {
+          "name": "import_batches_native_summary_check",
+          "value": "\"import_batches\".\"native_cost_basis_json\" IS NULL OR (length(\"import_batches\".\"native_cost_basis_json\") <= 65536 AND json_valid(\"import_batches\".\"native_cost_basis_json\"))"
+        },
+        "import_batches_error_summary_check": {
+          "name": "import_batches_error_summary_check",
+          "value": "\"import_batches\".\"safe_error_summary_json\" IS NULL OR (length(\"import_batches\".\"safe_error_summary_json\") <= 65536 AND json_valid(\"import_batches\".\"safe_error_summary_json\"))"
+        }
+      }
+    },
+    "ledger_events": {
+      "name": "ledger_events",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "event_type": {
+          "name": "event_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "event_order": {
+          "name": "event_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "effective_at_ms": {
+          "name": "effective_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quantity_text": {
+          "name": "quantity_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "unit_price_text": {
+          "name": "unit_price_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fees_text": {
+          "name": "fees_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "notes_markdown": {
+          "name": "notes_markdown",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "import_batch_id": {
+          "name": "import_batch_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at_ms": {
+          "name": "created_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at_ms": {
+          "name": "updated_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ledger_events_asset_order_unique": {
+          "name": "ledger_events_asset_order_unique",
+          "columns": [
+            "asset_id",
+            "event_order"
+          ],
+          "isUnique": true
+        },
+        "ledger_events_projection_idx": {
+          "name": "ledger_events_projection_idx",
+          "columns": [
+            "asset_id",
+            "effective_at_ms",
+            "event_order"
+          ],
+          "isUnique": false
+        },
+        "ledger_events_import_batch_idx": {
+          "name": "ledger_events_import_batch_idx",
+          "columns": [
+            "import_batch_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "ledger_events_asset_id_assets_id_fk": {
+          "name": "ledger_events_asset_id_assets_id_fk",
+          "tableFrom": "ledger_events",
+          "tableTo": "assets",
+          "columnsFrom": [
+            "asset_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        },
+        "ledger_events_import_batch_id_import_batches_id_fk": {
+          "name": "ledger_events_import_batch_id_import_batches_id_fk",
+          "tableFrom": "ledger_events",
+          "tableTo": "import_batches",
+          "columnsFrom": [
+            "import_batch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ledger_events_id_uuid_check": {
+          "name": "ledger_events_id_uuid_check",
+          "value": "length(\"ledger_events\".\"id\") = 36\n    AND \"ledger_events\".\"id\" = lower(\"ledger_events\".\"id\")\n    AND substr(\"ledger_events\".\"id\", 9, 1) = '-'\n    AND substr(\"ledger_events\".\"id\", 14, 1) = '-'\n    AND substr(\"ledger_events\".\"id\", 19, 1) = '-'\n    AND substr(\"ledger_events\".\"id\", 24, 1) = '-'\n    AND replace(\"ledger_events\".\"id\", '-', '') NOT GLOB '*[^0-9a-f]*'"
+        },
+        "ledger_events_type_check": {
+          "name": "ledger_events_type_check",
+          "value": "\"ledger_events\".\"event_type\" IN ('BUY', 'SELL', 'POSITION_SNAPSHOT')"
+        },
+        "ledger_events_order_timestamp_check": {
+          "name": "ledger_events_order_timestamp_check",
+          "value": "\"ledger_events\".\"event_order\" > 0\n        AND \"ledger_events\".\"effective_at_ms\" >= 0\n        AND \"ledger_events\".\"created_at_ms\" >= 0\n        AND \"ledger_events\".\"updated_at_ms\" >= \"ledger_events\".\"created_at_ms\""
+        },
+        "ledger_events_quantity_decimal_check": {
+          "name": "ledger_events_quantity_decimal_check",
+          "value": "length(\"ledger_events\".\"quantity_text\") BETWEEN 1 AND 39\n    AND \"ledger_events\".\"quantity_text\" NOT GLOB '*[^0-9.]*'\n    AND (length(\"ledger_events\".\"quantity_text\") - length(replace(\"ledger_events\".\"quantity_text\", '.', ''))) <= 1\n    AND (instr(\"ledger_events\".\"quantity_text\", '.') = 0 OR instr(\"ledger_events\".\"quantity_text\", '.') < length(\"ledger_events\".\"quantity_text\"))\n    AND (instr(\"ledger_events\".\"quantity_text\", '.') = 0 OR length(\"ledger_events\".\"quantity_text\") - instr(\"ledger_events\".\"quantity_text\", '.') <= 18)\n    AND length(replace(\"ledger_events\".\"quantity_text\", '.', '')) <= 38\n    AND (\n      \"ledger_events\".\"quantity_text\" = '0'\n      OR \"ledger_events\".\"quantity_text\" LIKE '0.%'\n      OR substr(\"ledger_events\".\"quantity_text\", 1, 1) GLOB '[1-9]'\n    )"
+        },
+        "ledger_events_unit_price_decimal_check": {
+          "name": "ledger_events_unit_price_decimal_check",
+          "value": "length(\"ledger_events\".\"unit_price_text\") BETWEEN 1 AND 39\n    AND \"ledger_events\".\"unit_price_text\" NOT GLOB '*[^0-9.]*'\n    AND (length(\"ledger_events\".\"unit_price_text\") - length(replace(\"ledger_events\".\"unit_price_text\", '.', ''))) <= 1\n    AND (instr(\"ledger_events\".\"unit_price_text\", '.') = 0 OR instr(\"ledger_events\".\"unit_price_text\", '.') < length(\"ledger_events\".\"unit_price_text\"))\n    AND (instr(\"ledger_events\".\"unit_price_text\", '.') = 0 OR length(\"ledger_events\".\"unit_price_text\") - instr(\"ledger_events\".\"unit_price_text\", '.') <= 18)\n    AND length(replace(\"ledger_events\".\"unit_price_text\", '.', '')) <= 38\n    AND (\n      \"ledger_events\".\"unit_price_text\" = '0'\n      OR \"ledger_events\".\"unit_price_text\" LIKE '0.%'\n      OR substr(\"ledger_events\".\"unit_price_text\", 1, 1) GLOB '[1-9]'\n    )"
+        },
+        "ledger_events_fees_decimal_check": {
+          "name": "ledger_events_fees_decimal_check",
+          "value": "length(\"ledger_events\".\"fees_text\") BETWEEN 1 AND 39\n    AND \"ledger_events\".\"fees_text\" NOT GLOB '*[^0-9.]*'\n    AND (length(\"ledger_events\".\"fees_text\") - length(replace(\"ledger_events\".\"fees_text\", '.', ''))) <= 1\n    AND (instr(\"ledger_events\".\"fees_text\", '.') = 0 OR instr(\"ledger_events\".\"fees_text\", '.') < length(\"ledger_events\".\"fees_text\"))\n    AND (instr(\"ledger_events\".\"fees_text\", '.') = 0 OR length(\"ledger_events\".\"fees_text\") - instr(\"ledger_events\".\"fees_text\", '.') <= 18)\n    AND length(replace(\"ledger_events\".\"fees_text\", '.', '')) <= 38\n    AND (\n      \"ledger_events\".\"fees_text\" = '0'\n      OR \"ledger_events\".\"fees_text\" LIKE '0.%'\n      OR substr(\"ledger_events\".\"fees_text\", 1, 1) GLOB '[1-9]'\n    )"
+        },
+        "ledger_events_currency_check": {
+          "name": "ledger_events_currency_check",
+          "value": "length(\"ledger_events\".\"currency\") = 3 AND \"ledger_events\".\"currency\" GLOB '[A-Z][A-Z][A-Z]'"
+        },
+        "ledger_events_notes_check": {
+          "name": "ledger_events_notes_check",
+          "value": "(\"ledger_events\".\"notes_markdown\" IS NULL OR (length(\"ledger_events\".\"notes_markdown\") <= 8192))"
+        },
+        "ledger_events_source_check": {
+          "name": "ledger_events_source_check",
+          "value": "\"ledger_events\".\"source\" IN ('MANUAL', 'CSV_IMPORT', 'BACKUP_RESTORE')"
+        },
+        "ledger_events_type_values_check": {
+          "name": "ledger_events_type_values_check",
+          "value": "(\n          \"ledger_events\".\"event_type\" IN ('BUY', 'SELL')\n          AND (length(\"ledger_events\".\"quantity_text\") BETWEEN 1 AND 39\n    AND \"ledger_events\".\"quantity_text\" NOT GLOB '*[^0-9.]*'\n    AND (length(\"ledger_events\".\"quantity_text\") - length(replace(\"ledger_events\".\"quantity_text\", '.', ''))) <= 1\n    AND (instr(\"ledger_events\".\"quantity_text\", '.') = 0 OR instr(\"ledger_events\".\"quantity_text\", '.') < length(\"ledger_events\".\"quantity_text\"))\n    AND (instr(\"ledger_events\".\"quantity_text\", '.') = 0 OR length(\"ledger_events\".\"quantity_text\") - instr(\"ledger_events\".\"quantity_text\", '.') <= 18)\n    AND length(replace(\"ledger_events\".\"quantity_text\", '.', '')) <= 38\n    AND (\n      \"ledger_events\".\"quantity_text\" = '0'\n      OR \"ledger_events\".\"quantity_text\" LIKE '0.%'\n      OR substr(\"ledger_events\".\"quantity_text\", 1, 1) GLOB '[1-9]'\n    )) AND replace(replace(\"ledger_events\".\"quantity_text\", '0', ''), '.', '') <> ''\n        ) OR (\n          \"ledger_events\".\"event_type\" = 'POSITION_SNAPSHOT'\n          AND length(\"ledger_events\".\"quantity_text\") BETWEEN 1 AND 39\n    AND \"ledger_events\".\"quantity_text\" NOT GLOB '*[^0-9.]*'\n    AND (length(\"ledger_events\".\"quantity_text\") - length(replace(\"ledger_events\".\"quantity_text\", '.', ''))) <= 1\n    AND (instr(\"ledger_events\".\"quantity_text\", '.') = 0 OR instr(\"ledger_events\".\"quantity_text\", '.') < length(\"ledger_events\".\"quantity_text\"))\n    AND (instr(\"ledger_events\".\"quantity_text\", '.') = 0 OR length(\"ledger_events\".\"quantity_text\") - instr(\"ledger_events\".\"quantity_text\", '.') <= 18)\n    AND length(replace(\"ledger_events\".\"quantity_text\", '.', '')) <= 38\n    AND (\n      \"ledger_events\".\"quantity_text\" = '0'\n      OR \"ledger_events\".\"quantity_text\" LIKE '0.%'\n      OR substr(\"ledger_events\".\"quantity_text\", 1, 1) GLOB '[1-9]'\n    )\n          AND (length(\"ledger_events\".\"fees_text\") BETWEEN 1 AND 39\n    AND \"ledger_events\".\"fees_text\" NOT GLOB '*[^0-9.]*'\n    AND (length(\"ledger_events\".\"fees_text\") - length(replace(\"ledger_events\".\"fees_text\", '.', ''))) <= 1\n    AND (instr(\"ledger_events\".\"fees_text\", '.') = 0 OR instr(\"ledger_events\".\"fees_text\", '.') < length(\"ledger_events\".\"fees_text\"))\n    AND (instr(\"ledger_events\".\"fees_text\", '.') = 0 OR length(\"ledger_events\".\"fees_text\") - instr(\"ledger_events\".\"fees_text\", '.') <= 18)\n    AND length(replace(\"ledger_events\".\"fees_text\", '.', '')) <= 38\n    AND (\n      \"ledger_events\".\"fees_text\" = '0'\n      OR \"ledger_events\".\"fees_text\" LIKE '0.%'\n      OR substr(\"ledger_events\".\"fees_text\", 1, 1) GLOB '[1-9]'\n    )) AND replace(replace(\"ledger_events\".\"fees_text\", '0', ''), '.', '') = ''\n          AND (\n            replace(replace(\"ledger_events\".\"quantity_text\", '0', ''), '.', '') <> ''\n            OR (length(\"ledger_events\".\"unit_price_text\") BETWEEN 1 AND 39\n    AND \"ledger_events\".\"unit_price_text\" NOT GLOB '*[^0-9.]*'\n    AND (length(\"ledger_events\".\"unit_price_text\") - length(replace(\"ledger_events\".\"unit_price_text\", '.', ''))) <= 1\n    AND (instr(\"ledger_events\".\"unit_price_text\", '.') = 0 OR instr(\"ledger_events\".\"unit_price_text\", '.') < length(\"ledger_events\".\"unit_price_text\"))\n    AND (instr(\"ledger_events\".\"unit_price_text\", '.') = 0 OR length(\"ledger_events\".\"unit_price_text\") - instr(\"ledger_events\".\"unit_price_text\", '.') <= 18)\n    AND length(replace(\"ledger_events\".\"unit_price_text\", '.', '')) <= 38\n    AND (\n      \"ledger_events\".\"unit_price_text\" = '0'\n      OR \"ledger_events\".\"unit_price_text\" LIKE '0.%'\n      OR substr(\"ledger_events\".\"unit_price_text\", 1, 1) GLOB '[1-9]'\n    )) AND replace(replace(\"ledger_events\".\"unit_price_text\", '0', ''), '.', '') = ''\n          )\n        )"
+        }
+      }
+    },
+    "market_cache_entries": {
+      "name": "market_cache_entries",
+      "columns": {
+        "cache_key": {
+          "name": "cache_key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "data_kind": {
+          "name": "data_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "provider_symbol": {
+          "name": "provider_symbol",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "request_signature": {
+          "name": "request_signature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "schema_version": {
+          "name": "schema_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "payload_json": {
+          "name": "payload_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source_at_ms": {
+          "name": "source_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fetched_at_ms": {
+          "name": "fetched_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_success_at_ms": {
+          "name": "last_success_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fresh_until_ms": {
+          "name": "fresh_until_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_attempt_at_ms": {
+          "name": "last_attempt_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "stale_since_ms": {
+          "name": "stale_since_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "failure_count": {
+          "name": "failure_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "next_retry_at_ms": {
+          "name": "next_retry_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_error_code": {
+          "name": "last_error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_error_message": {
+          "name": "last_error_message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at_ms": {
+          "name": "updated_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "market_cache_entries_tuple_unique": {
+          "name": "market_cache_entries_tuple_unique",
+          "columns": [
+            "provider",
+            "data_kind",
+            "provider_symbol",
+            "request_signature",
+            "schema_version"
+          ],
+          "isUnique": true
+        },
+        "market_cache_entries_kind_fresh_idx": {
+          "name": "market_cache_entries_kind_fresh_idx",
+          "columns": [
+            "data_kind",
+            "fresh_until_ms"
+          ],
+          "isUnique": false
+        },
+        "market_cache_entries_asset_kind_idx": {
+          "name": "market_cache_entries_asset_kind_idx",
+          "columns": [
+            "asset_id",
+            "data_kind"
+          ],
+          "isUnique": false
+        },
+        "market_cache_entries_retry_idx": {
+          "name": "market_cache_entries_retry_idx",
+          "columns": [
+            "next_retry_at_ms"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "market_cache_entries_asset_id_assets_id_fk": {
+          "name": "market_cache_entries_asset_id_assets_id_fk",
+          "tableFrom": "market_cache_entries",
+          "tableTo": "assets",
+          "columnsFrom": [
+            "asset_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "market_cache_entries_key_check": {
+          "name": "market_cache_entries_key_check",
+          "value": "length(\"market_cache_entries\".\"cache_key\") = 64\n    AND \"market_cache_entries\".\"cache_key\" = lower(\"market_cache_entries\".\"cache_key\")\n    AND \"market_cache_entries\".\"cache_key\" NOT GLOB '*[^0-9a-f]*'"
+        },
+        "market_cache_entries_provider_check": {
+          "name": "market_cache_entries_provider_check",
+          "value": "\"market_cache_entries\".\"provider\" IN ('YAHOO', 'FIXTURE')"
+        },
+        "market_cache_entries_kind_check": {
+          "name": "market_cache_entries_kind_check",
+          "value": "\"market_cache_entries\".\"data_kind\" IN ('SEARCH', 'QUOTE', 'CHART', 'FUNDAMENTALS', 'DIVIDENDS', 'ANALYST_TARGETS', 'EARNINGS', 'NEWS', 'FX')"
+        },
+        "market_cache_entries_symbol_check": {
+          "name": "market_cache_entries_symbol_check",
+          "value": "length(\"market_cache_entries\".\"provider_symbol\") > 0 AND length(\"market_cache_entries\".\"provider_symbol\") <= 32"
+        },
+        "market_cache_entries_request_signature_check": {
+          "name": "market_cache_entries_request_signature_check",
+          "value": "length(\"market_cache_entries\".\"request_signature\") = 64\n    AND \"market_cache_entries\".\"request_signature\" = lower(\"market_cache_entries\".\"request_signature\")\n    AND \"market_cache_entries\".\"request_signature\" NOT GLOB '*[^0-9a-f]*'"
+        },
+        "market_cache_entries_schema_version_check": {
+          "name": "market_cache_entries_schema_version_check",
+          "value": "\"market_cache_entries\".\"schema_version\" > 0"
+        },
+        "market_cache_entries_payload_check": {
+          "name": "market_cache_entries_payload_check",
+          "value": "\"market_cache_entries\".\"payload_json\" IS NULL OR (length(\"market_cache_entries\".\"payload_json\") <= 1048576 AND json_valid(\"market_cache_entries\".\"payload_json\"))"
+        },
+        "market_cache_entries_values_check": {
+          "name": "market_cache_entries_values_check",
+          "value": "\"market_cache_entries\".\"failure_count\" >= 0\n        AND \"market_cache_entries\".\"updated_at_ms\" >= 0\n        AND (\"market_cache_entries\".\"source_at_ms\" IS NULL OR \"market_cache_entries\".\"source_at_ms\" >= 0)\n        AND (\"market_cache_entries\".\"fetched_at_ms\" IS NULL OR \"market_cache_entries\".\"fetched_at_ms\" >= 0)\n        AND (\"market_cache_entries\".\"last_success_at_ms\" IS NULL OR \"market_cache_entries\".\"last_success_at_ms\" >= 0)\n        AND (\"market_cache_entries\".\"fresh_until_ms\" IS NULL OR \"market_cache_entries\".\"fresh_until_ms\" >= 0)\n        AND (\"market_cache_entries\".\"last_attempt_at_ms\" IS NULL OR \"market_cache_entries\".\"last_attempt_at_ms\" >= 0)\n        AND (\"market_cache_entries\".\"stale_since_ms\" IS NULL OR \"market_cache_entries\".\"stale_since_ms\" >= 0)\n        AND (\"market_cache_entries\".\"next_retry_at_ms\" IS NULL OR \"market_cache_entries\".\"next_retry_at_ms\" >= 0)"
+        },
+        "market_cache_entries_error_code_check": {
+          "name": "market_cache_entries_error_code_check",
+          "value": "(\"market_cache_entries\".\"last_error_code\" IS NULL OR (length(\"market_cache_entries\".\"last_error_code\") <= 100))"
+        },
+        "market_cache_entries_error_message_check": {
+          "name": "market_cache_entries_error_message_check",
+          "value": "(\"market_cache_entries\".\"last_error_message\" IS NULL OR (length(\"market_cache_entries\".\"last_error_message\") <= 512))"
+        }
+      }
+    },
+    "personal_targets": {
+      "name": "personal_targets",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "price_text": {
+          "name": "price_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "target_at_ms": {
+          "name": "target_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "horizon": {
+          "name": "horizon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "notes_markdown": {
+          "name": "notes_markdown",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at_ms": {
+          "name": "created_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at_ms": {
+          "name": "updated_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "personal_targets_asset_status_target_idx": {
+          "name": "personal_targets_asset_status_target_idx",
+          "columns": [
+            "asset_id",
+            "status",
+            "target_at_ms"
+          ],
+          "isUnique": false
+        },
+        "personal_targets_asset_created_idx": {
+          "name": "personal_targets_asset_created_idx",
+          "columns": [
+            "asset_id",
+            "created_at_ms"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "personal_targets_asset_id_assets_id_fk": {
+          "name": "personal_targets_asset_id_assets_id_fk",
+          "tableFrom": "personal_targets",
+          "tableTo": "assets",
+          "columnsFrom": [
+            "asset_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "personal_targets_id_uuid_check": {
+          "name": "personal_targets_id_uuid_check",
+          "value": "length(\"personal_targets\".\"id\") = 36\n    AND \"personal_targets\".\"id\" = lower(\"personal_targets\".\"id\")\n    AND substr(\"personal_targets\".\"id\", 9, 1) = '-'\n    AND substr(\"personal_targets\".\"id\", 14, 1) = '-'\n    AND substr(\"personal_targets\".\"id\", 19, 1) = '-'\n    AND substr(\"personal_targets\".\"id\", 24, 1) = '-'\n    AND replace(\"personal_targets\".\"id\", '-', '') NOT GLOB '*[^0-9a-f]*'"
+        },
+        "personal_targets_price_check": {
+          "name": "personal_targets_price_check",
+          "value": "length(\"personal_targets\".\"price_text\") BETWEEN 1 AND 39\n    AND \"personal_targets\".\"price_text\" NOT GLOB '*[^0-9.]*'\n    AND (length(\"personal_targets\".\"price_text\") - length(replace(\"personal_targets\".\"price_text\", '.', ''))) <= 1\n    AND (instr(\"personal_targets\".\"price_text\", '.') = 0 OR instr(\"personal_targets\".\"price_text\", '.') < length(\"personal_targets\".\"price_text\"))\n    AND (instr(\"personal_targets\".\"price_text\", '.') = 0 OR length(\"personal_targets\".\"price_text\") - instr(\"personal_targets\".\"price_text\", '.') <= 18)\n    AND length(replace(\"personal_targets\".\"price_text\", '.', '')) <= 38\n    AND (\n      \"personal_targets\".\"price_text\" = '0'\n      OR \"personal_targets\".\"price_text\" LIKE '0.%'\n      OR substr(\"personal_targets\".\"price_text\", 1, 1) GLOB '[1-9]'\n    )"
+        },
+        "personal_targets_currency_check": {
+          "name": "personal_targets_currency_check",
+          "value": "length(\"personal_targets\".\"currency\") = 3 AND \"personal_targets\".\"currency\" GLOB '[A-Z][A-Z][A-Z]'"
+        },
+        "personal_targets_status_check": {
+          "name": "personal_targets_status_check",
+          "value": "\"personal_targets\".\"status\" IN ('ACTIVE', 'MET', 'CANCELLED')"
+        },
+        "personal_targets_horizon_check": {
+          "name": "personal_targets_horizon_check",
+          "value": "(\"personal_targets\".\"horizon\" IS NULL OR (length(\"personal_targets\".\"horizon\") <= 256))"
+        },
+        "personal_targets_notes_check": {
+          "name": "personal_targets_notes_check",
+          "value": "(\"personal_targets\".\"notes_markdown\" IS NULL OR (length(\"personal_targets\".\"notes_markdown\") <= 8192))"
+        },
+        "personal_targets_timestamp_check": {
+          "name": "personal_targets_timestamp_check",
+          "value": "(\"personal_targets\".\"target_at_ms\" IS NULL OR \"personal_targets\".\"target_at_ms\" >= 0)\n        AND \"personal_targets\".\"created_at_ms\" >= 0\n        AND \"personal_targets\".\"updated_at_ms\" >= \"personal_targets\".\"created_at_ms\""
+        }
+      }
+    },
+    "position_theses": {
+      "name": "position_theses",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "entry_rationale_md": {
+          "name": "entry_rationale_md",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fundamental_thesis_md": {
+          "name": "fundamental_thesis_md",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "technical_setup_md": {
+          "name": "technical_setup_md",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "risks_md": {
+          "name": "risks_md",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "intended_holding_period": {
+          "name": "intended_holding_period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "exit_conditions_md": {
+          "name": "exit_conditions_md",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "invalidation_conditions_md": {
+          "name": "invalidation_conditions_md",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "review_at_ms": {
+          "name": "review_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at_ms": {
+          "name": "created_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at_ms": {
+          "name": "updated_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "position_theses_asset_unique": {
+          "name": "position_theses_asset_unique",
+          "columns": [
+            "asset_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "position_theses_asset_id_assets_id_fk": {
+          "name": "position_theses_asset_id_assets_id_fk",
+          "tableFrom": "position_theses",
+          "tableTo": "assets",
+          "columnsFrom": [
+            "asset_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "position_theses_id_uuid_check": {
+          "name": "position_theses_id_uuid_check",
+          "value": "length(\"position_theses\".\"id\") = 36\n    AND \"position_theses\".\"id\" = lower(\"position_theses\".\"id\")\n    AND substr(\"position_theses\".\"id\", 9, 1) = '-'\n    AND substr(\"position_theses\".\"id\", 14, 1) = '-'\n    AND substr(\"position_theses\".\"id\", 19, 1) = '-'\n    AND substr(\"position_theses\".\"id\", 24, 1) = '-'\n    AND replace(\"position_theses\".\"id\", '-', '') NOT GLOB '*[^0-9a-f]*'"
+        },
+        "position_theses_text_bounds_check": {
+          "name": "position_theses_text_bounds_check",
+          "value": "(\"position_theses\".\"entry_rationale_md\" IS NULL OR (length(\"position_theses\".\"entry_rationale_md\") <= 8192))\n        AND (\"position_theses\".\"fundamental_thesis_md\" IS NULL OR (length(\"position_theses\".\"fundamental_thesis_md\") <= 8192))\n        AND (\"position_theses\".\"technical_setup_md\" IS NULL OR (length(\"position_theses\".\"technical_setup_md\") <= 8192))\n        AND (\"position_theses\".\"risks_md\" IS NULL OR (length(\"position_theses\".\"risks_md\") <= 8192))\n        AND (\"position_theses\".\"intended_holding_period\" IS NULL OR (length(\"position_theses\".\"intended_holding_period\") <= 256))\n        AND (\"position_theses\".\"exit_conditions_md\" IS NULL OR (length(\"position_theses\".\"exit_conditions_md\") <= 8192))\n        AND (\"position_theses\".\"invalidation_conditions_md\" IS NULL OR (length(\"position_theses\".\"invalidation_conditions_md\") <= 8192))"
+        },
+        "position_theses_timestamp_check": {
+          "name": "position_theses_timestamp_check",
+          "value": "(\"position_theses\".\"review_at_ms\" IS NULL OR \"position_theses\".\"review_at_ms\" >= 0)\n        AND \"position_theses\".\"created_at_ms\" >= 0\n        AND \"position_theses\".\"updated_at_ms\" >= \"position_theses\".\"created_at_ms\""
+        }
+      }
+    },
+    "user_preferences": {
+      "name": "user_preferences",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "base_currency": {
+          "name": "base_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'SGD'"
+        },
+        "theme": {
+          "name": "theme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'SYSTEM'"
+        },
+        "timezone": {
+          "name": "timezone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'UTC'"
+        },
+        "selected_refresh_seconds": {
+          "name": "selected_refresh_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 60
+        },
+        "watchlist_refresh_seconds": {
+          "name": "watchlist_refresh_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 300
+        },
+        "updated_at_ms": {
+          "name": "updated_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "user_preferences_singleton_check": {
+          "name": "user_preferences_singleton_check",
+          "value": "\"user_preferences\".\"id\" = 1"
+        },
+        "user_preferences_currency_check": {
+          "name": "user_preferences_currency_check",
+          "value": "length(\"user_preferences\".\"base_currency\") = 3 AND \"user_preferences\".\"base_currency\" GLOB '[A-Z][A-Z][A-Z]'"
+        },
+        "user_preferences_theme_check": {
+          "name": "user_preferences_theme_check",
+          "value": "\"user_preferences\".\"theme\" IN ('LIGHT', 'DARK', 'SYSTEM')"
+        },
+        "user_preferences_timezone_check": {
+          "name": "user_preferences_timezone_check",
+          "value": "length(\"user_preferences\".\"timezone\") > 0 AND length(\"user_preferences\".\"timezone\") <= 64"
+        },
+        "user_preferences_refresh_bounds_check": {
+          "name": "user_preferences_refresh_bounds_check",
+          "value": "\"user_preferences\".\"selected_refresh_seconds\" BETWEEN 60 AND 3600\n        AND \"user_preferences\".\"watchlist_refresh_seconds\" BETWEEN 300 AND 21600\n        AND \"user_preferences\".\"updated_at_ms\" >= 0"
+        }
+      }
+    },
+    "watchlist_memberships": {
+      "name": "watchlist_memberships",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "asset_id": {
+          "name": "asset_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at_ms": {
+          "name": "created_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "watchlist_memberships_asset_unique": {
+          "name": "watchlist_memberships_asset_unique",
+          "columns": [
+            "asset_id"
+          ],
+          "isUnique": true
+        },
+        "watchlist_memberships_sort_order_unique": {
+          "name": "watchlist_memberships_sort_order_unique",
+          "columns": [
+            "sort_order"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "watchlist_memberships_asset_id_assets_id_fk": {
+          "name": "watchlist_memberships_asset_id_assets_id_fk",
+          "tableFrom": "watchlist_memberships",
+          "tableTo": "assets",
+          "columnsFrom": [
+            "asset_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "watchlist_memberships_id_uuid_check": {
+          "name": "watchlist_memberships_id_uuid_check",
+          "value": "length(\"watchlist_memberships\".\"id\") = 36\n    AND \"watchlist_memberships\".\"id\" = lower(\"watchlist_memberships\".\"id\")\n    AND substr(\"watchlist_memberships\".\"id\", 9, 1) = '-'\n    AND substr(\"watchlist_memberships\".\"id\", 14, 1) = '-'\n    AND substr(\"watchlist_memberships\".\"id\", 19, 1) = '-'\n    AND substr(\"watchlist_memberships\".\"id\", 24, 1) = '-'\n    AND replace(\"watchlist_memberships\".\"id\", '-', '') NOT GLOB '*[^0-9a-f]*'"
+        },
+        "watchlist_memberships_values_check": {
+          "name": "watchlist_memberships_values_check",
+          "value": "\"watchlist_memberships\".\"sort_order\" >= 0 AND \"watchlist_memberships\".\"created_at_ms\" >= 0"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

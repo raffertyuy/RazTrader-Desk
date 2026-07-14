@@ -1,0 +1,28 @@
+.feedback {
+  display: grid;
+  min-height: 88px;
+  align-content: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+  padding: 14px;
+}
+
+.feedback p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.error {
+  border-color: color-mix(in srgb, var(--negative) 55%, var(--border));
+  background: var(--negative-soft);
+}
+
+.empty {
+  background: transparent;
+}
+
+.status {
+  border-color: var(--border);
+}

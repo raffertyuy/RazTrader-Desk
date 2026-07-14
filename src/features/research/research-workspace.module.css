@@ -1,0 +1,259 @@
+.workspace {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.resourceState {
+  display: grid;
+  max-width: 560px;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.resourceState h1,
+.resourceState p {
+  margin: 0;
+}
+
+.resourceState p {
+  color: var(--text-muted);
+}
+
+.header {
+  display: flex;
+  min-width: 0;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.header > div {
+  min-width: 0;
+}
+
+.header p,
+.header h1,
+.header span {
+  margin: 0;
+}
+
+.header p,
+.panelHeading p {
+  color: var(--accent);
+  font-size: var(--font-meta);
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.header h1 {
+  font-size: var(--font-page);
+  line-height: 1.1;
+}
+
+.header span {
+  color: var(--text-muted);
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-block-end: 8px;
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+  text-decoration: none;
+}
+
+.backLink:hover {
+  color: var(--accent);
+}
+
+.quoteStrip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.quoteStrip > div {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  border-inline-end: 1px solid var(--border);
+}
+
+.quoteStrip > div:last-child {
+  border-inline-end: 0;
+}
+
+.quoteStrip span,
+.metricList dt,
+.compactGrid dt {
+  color: var(--text-faint);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.quoteStrip strong,
+.metricList dd,
+.compactGrid dd,
+.evidenceTable {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.primary {
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  grid-template-columns: minmax(680px, 1fr) 304px;
+  gap: 16px;
+}
+
+.chartPanel,
+.facts,
+.evidence > section {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.panelHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-end: 8px;
+}
+
+.panelHeading p,
+.panelHeading h2,
+.panelHeading span,
+.panelContents h2,
+.panelContents p {
+  margin: 0;
+}
+
+.panelHeading h2,
+.panelContents h2 {
+  font-size: var(--font-section);
+}
+
+.panelHeading span,
+.metaLine {
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+}
+
+.evidence {
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.panelContents {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.metricList,
+.compactGrid {
+  display: grid;
+  gap: 7px 12px;
+  margin: 0;
+}
+
+.metricList {
+  grid-template-columns: 1fr;
+}
+
+.compactGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.metricList > div,
+.compactGrid > div {
+  display: grid;
+  gap: 1px;
+}
+
+.metricList dd,
+.compactGrid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.eventList,
+.newsList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.eventList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eventList span,
+.newsList span {
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+}
+
+.evidenceTable {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: collapse;
+  font-size: var(--font-table);
+}
+
+.evidenceTable caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.evidenceTable th,
+.evidenceTable td {
+  padding: 5px 6px;
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+}
+
+.newsList li > div {
+  display: grid;
+  gap: 3px;
+}
+
+.newsList a,
+.newsList strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.newsList p {
+  color: var(--text-muted);
+}
+
+.newsList em {
+  color: var(--warning);
+  font-size: var(--font-meta);
+}

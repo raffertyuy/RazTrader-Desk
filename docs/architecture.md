@@ -1,0 +1,275 @@
+# Architecture
+
+RazTrader Desk is one local Next.js process with a browser UI, Node route handlers, and
+an embedded SQLite database. The architecture keeps financial rules independent of React,
+SQLite, and Yahoo so those adapters can change without changing accounting semantics.
+
+## Dependency direction
+
+Dependencies point inward:
+
+```text
+Browser components
+        |
+        v
+Next.js /api/v1 route handlers
+        |
+        v
+Application services ---- application ports
+        |                         ^
+        v                         |
+Pure domain rules       infrastructure adapters
+                                  |
+                         SQLite / Yahoo / filesystem
+```
+
+| Layer          | Source                                                         | Owns                                                                                                       | Must not own                                           |
+| -------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Domain         | `src/domain/`                                                  | Decimal rules, ledger projection, symbols, indicators, import decisions, backup/AI schemas, FX aggregation | React, HTTP, SQL, Yahoo package objects                |
+| Application    | `src/application/`                                             | Use cases and typed provider/repository/cache/clock/ID ports                                               | Framework request parsing or concrete database access  |
+| Infrastructure | `src/infrastructure/`                                          | SQLite client, migrations, repositories, provider adapters, persistent cache, safety copies, composition   | UI rendering or duplicated accounting                  |
+| Transport      | `src/app/api/v1/` and `src/lib/api/`                           | Bounded input validation, same-origin checks, status/error/ETag/no-store responses                         | Business calculations or raw provider access           |
+| UI             | `src/app/(workspace)/`, `src/components/`, and `src/features/` | Routed desktop composition, accessible interaction, honest state/provenance display, charts, forms         | SQL, provider SDKs, authoritative financial arithmetic |
+
+`src/infrastructure/composition-root.ts` is the server-only assembly boundary. It loads strict
+configuration, opens/migrates one process database client, selects `yahoo`, `offline`, or
+guarded `fixture` provider mode, constructs repositories and services, and registers the thin
+route adapters. Client components do not import it.
+
+## Main component boundaries
+
+### UI
+
+- `app/(workspace)/layout.tsx` owns the persistent desktop shell for all product routes and mounts
+  bounded legacy-PWA retirement before interactive editors. The root layout owns only document
+  metadata, the ordinary favicon, and pre-paint theme bootstrap.
+- `components/workspace/` owns the 216px rail, 52px command bar, 28px status strip, viewport
+  guard, route/history coordination, and conservative one-release browser cleanup.
+- `components/ui/` owns reusable desktop buttons, badges, semantic tables, panels, drawers,
+  dialogs, loading/empty/error states, and sanitized Markdown presentation.
+- `features/watchlist/` and `features/research/` own their route-keyed controllers, dense table,
+  search, quote provenance, chart adapter/text alternative, facts, dividends, and news.
+- `features/portfolio/`, `features/ledger/`, and `features/planning/` own native/base summaries,
+  current-position projection display, stable audit history, contextual editors, thesis, and
+  personal targets.
+- `features/import/`, `features/data-management/`, and `features/preferences/` own the dedicated
+  ephemeral import workflow, backup/restore data-safety dialog, and settings drawer.
+
+The chart receives normalized bars and calculated indicator series. Converting a validated
+decimal string to a JavaScript number is allowed only at this display adapter; ledger and
+portfolio truth stays decimal-string based.
+
+### App Router and browser-state ownership
+
+The App Router owns durable workspace identity:
+
+```text
+/watchlist
+/watchlist/[assetId]
+/portfolio
+/portfolio/[assetId]
+/portfolio/import
+```
+
+The route group preserves the shell while each page mounts one feature controller. `/` replaces
+to `/watchlist`; invalid or deleted selections replace to their parent workspace with a bounded
+notice. Route-derived selection is the only durable asset/position selection. Opening a resolved
+non-member asset is navigation-only and does not change Watchlist membership.
+
+Sort/filter choices may use bounded non-sensitive URL state. Theme, base currency, timezone, and
+refresh intervals are durable only through the existing preferences contract. Editor drafts, CSV
+bytes, preview/restore authority, checksums, signed decisions, idempotency keys, mutation bodies,
+and destructive approval remain memory-only and never enter URLs, History state, Cache Storage,
+IndexedDB, cookies, telemetry, or public logs. The only session-storage value introduced by the
+redesign is the narrow legacy-worker reload-loop guard; cleanup does not enumerate or clear other
+storage.
+
+### Application services
+
+| Service                                              | Responsibility                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `WatchlistService`                                   | Membership, ordering, asset joins, quote view DTOs                              |
+| `MarketDataService`                                  | Persistent cache decisions, singleflight, timeout/retry/backoff, stale fallback |
+| `AssetDetailService`                                 | Parallel quote/chart/fundamental/dividend/target/earnings/news reads            |
+| `LedgerService`                                      | Trial-project and atomically mutate ordered ledger history                      |
+| `PortfolioService`                                   | Project current positions and build native/base-currency views                  |
+| `FxService`                                          | Prefer direct FX, then derive a disclosed inverse, otherwise return incomplete  |
+| `ImportPreviewService` / `ImportConfirmationService` | Pure bounded preview, signed claims, drift check, atomic apply                  |
+| `PlanningService`                                    | User thesis and personal-target lifecycle                                       |
+| `BackupService`                                      | Consistent v1 export, strict preview, safety copy, replacement restore          |
+| `AiContextService`                                   | Read-only v1 context with content classifications and completeness              |
+| `PreferencesService`                                 | Base currency, theme, timezone, and refresh intervals                           |
+
+Application ports live under `src/application/ports/`. Concrete adapters under
+`src/infrastructure/` may be replaced as long as they preserve those contracts and domain
+invariants.
+
+## Request flow
+
+For a normal `/api/v1` request:
+
+1. A route handler validates the path/query, content type, body byte limit, and strict Zod
+   shape. For a mutation, it derives the target origin from the supported local runtime's fixed
+   HTTP transport plus incoming `Host`, permits only `localhost` or an IP-literal target, and
+   requires a present browser `Origin` to match the normalized scheme, host, and effective port
+   exactly. A present `Sec-Fetch-Site` must be `same-origin`; forwarded host/protocol headers and
+   a framework URL scheme rewritten from them are not trusted.
+2. The route invokes one application service with provider-neutral DTOs.
+3. The service orchestrates repositories/provider/cache and pure domain functions.
+4. A mutation uses a bounded synchronous `BEGIN IMMEDIATE` transaction; no provider or
+   filesystem wait occurs inside it.
+5. The route returns `{ data, meta }` or a safe `{ error }` envelope. API responses are
+   `no-store`, `nosniff`, and use stable public error codes without stacks or local paths.
+
+The OpenAPI description is
+`specs/001-investor-watchlist-ledger/contracts/openapi.yaml`. Runtime validation is
+authoritative for refinements such as decimal precision, complete ledger projection, and
+cross-record relationships.
+
+Normal `dev` and `start` commands bind only to `127.0.0.1:3000`. The warning-bearing `dev:lan`
+and `start:lan` commands are the only normal entry points that bind `0.0.0.0:3000`. During
+development, Next.js internal-resource origins are limited to `localhost`, loopback, and exact IP
+addresses present on the machine when the process starts, including bracketed IPv6 hostname
+forms. There is no wildcard or arbitrary DNS allowance, and an interface-address change requires
+restarting the development server.
+
+## Important data flows
+
+### Market data
+
+```text
+asset ID / structured request
+  -> MarketDataService cache key
+  -> valid fresh normalized SQLite payload? return labeled cache
+  -> join process singleflight
+  -> selected MarketDataProvider
+  -> Yahoo normalizer / fixture / offline failure
+  -> persist success or failure metadata
+  -> return fresh, stale fallback, or unavailable
+```
+
+Only `YahooMarketDataProvider` imports `yahoo-finance2`. It accepts validated symbols, not
+URLs. Raw Yahoo objects, cookies, crumbs, response bodies, and errors do not cross the
+normalizer. A failed attempt updates failure/backoff metadata but does not erase the last
+successful payload.
+
+### Ledger and portfolio
+
+```text
+validated decimal-string event
+  -> load all events for one asset
+  -> stable sort (effectiveAt, eventOrder)
+  -> pure full trial projection
+  -> reject invalid/oversold sequence OR commit mutation
+  -> project again for portfolio read
+  -> join optional quote and sourced FX
+```
+
+`ledger_events` is the single source of truth. There is no `positions` table. A snapshot sets
+inventory quantity and basis without creating a trade, cash flow, or realized result. Native
+currency subtotals remain authoritative; a base aggregate is null/incomplete if any required
+conversion is missing.
+
+### CSV import
+
+Preview enforces encoded size, fatal UTF-8, RFC-aware parsing, exact headers, row/record/field
+limits, decimal/date/symbol rules, current-position decisions, and duplicate canonical symbols.
+It does not write.
+
+The preview token contains bounded claims signed by a process-random 32-byte HMAC secret for the
+content digest, decision digest, mode, timezone, issue time, and 15-minute expiry. A process
+restart intentionally invalidates it. Confirmation resubmits the original CSV, verifies the
+token/digest, reparses, recomputes current decisions, captures one timestamp for blank dates,
+and transactionally inserts the import batch, assets, watchlist memberships, snapshots, and
+initial thesis notes. Provider enrichment is outside the transaction and is optional.
+
+### Backup and restore
+
+Export reads all portable tables in one read transaction, creates canonical v1 JSON and its
+SHA-256 checksum, then validates the result. Cache and operational replay state are excluded.
+
+Restore parses at most 10 MiB and validates strict schema/version/checksum/IDs/relationships,
+decimal rules, and ledger projections before mutation. At most eight preview documents are held
+in process memory, so an old preview can be evicted and every preview is invalid after restart.
+Confirmation creates an integrity-checked online SQLite safety copy under the configured
+`recovery/` directory, deletes/inserts in foreign-key-safe order in one immediate transaction,
+reprojects every ledger, checks foreign keys and counts, and commits. Failure leaves the prior
+dataset authoritative.
+
+### Read-only AI context
+
+The read-only SQLite `AiContextReadPort` collects watchlist, projected positions, ledger,
+theses, targets, and normalized cached quote/news data. `AiContextService` labels records as
+`USER_ENTERED`, `PROVIDER_SOURCED`, or `CALCULATED`, validates the v1 document, and exposes it
+through a local GET and CLI. When no normalized local news cache adapter entry is available,
+the completeness block says so rather than inventing news. Neither surface contains a mutation
+command.
+
+### Availability and legacy browser cleanup
+
+SQLite is the only application market-data cache. When the provider is unavailable but the local
+server remains reachable, last-success normalized payloads can remain usable with explicit
+source, observation, last-success, session, and stale/unavailable labels. Portfolio, ledger,
+import, backup, settings, and AI-context workflows remain local. Provider failure never causes a
+fixture substitution or a missing value to become zero.
+
+There is no service worker, manifest, offline document, install/update flow, background sync,
+Cache Storage application fallback, or queued write. If the local server is unreachable, an
+ordinary browser connection failure is expected.
+
+One migration-release client boundary may inspect service-worker registration metadata and Cache
+Storage key names. It unregisters only a same-origin root registration with at least one worker
+where every present worker slot is exactly `/sw.js`, and deletes only `raz-public-*` cache names.
+It preserves unrelated registrations/caches and does not inspect or delete SQLite, IndexedDB,
+cookies, preferences, exports, backups, files, or other browser storage. The final CSP denies
+workers and manifests.
+
+## Repository map
+
+```text
+src/
+  app/                    Next App Router workspace routes and unchanged /api/v1 adapters
+    (workspace)/          Persistent shell layout and addressable product pages
+  application/
+    ports/                Replaceable repository/provider/cache/system contracts
+    services/             Framework-independent use-case orchestration
+  components/
+    workspace/            Shell, viewport/history coordination, legacy cleanup
+    ui/                   Reusable desktop interaction and state primitives
+  features/               Route-keyed workflow controllers and desktop views
+  domain/                 Pure validation, arithmetic, normalization, schemas
+  infrastructure/
+    cache/                SQLite normalized market cache
+    db/                   Client, pragmas, migrations, online safety backup
+    market-data/          Yahoo, offline, and guarded fixture providers
+    repositories/         SQLite implementations of application ports
+  lib/                    API, configuration, client, security, and time helpers
+drizzle/                  Reviewed SQL migrations and snapshots
+scripts/                  Migration, verification, Playwright, LAN warning, AI CLI
+public/                   Ordinary favicon artwork only
+tests/                    Unit, integration, contract, fixtures, optional live smoke, desktop E2E
+specs/001-.../             Specification, plan, tasks, data model, and versioned contracts
+specs/002-.../             Desktop workspace contract, plan, tasks, and verification
+docs/                     Operator/developer guides
+```
+
+## Architectural decisions and constraints
+
+- One Next.js process minimizes local setup and keeps native SQLite server-only.
+- SQLite is appropriate for one trusted local writer; repository ports preserve a future
+  hosted migration path.
+- Exact decimal `TEXT` plus one domain projector prevents JavaScript/SQLite floating-point
+  drift and duplicated accounting logic.
+- Normalized persistent cache survives restart and provides auditable freshness; browser or
+  Next fetch caches cannot replace it.
+- Yahoo is replaceable and optional to useful startup. No provider fallback may turn
+  deterministic fixtures into apparent live data.
+- Whole-dataset restore avoids ambiguous financial-history merges.
+- Addressable App Router pages own durable selection; volatile editor/import/confirmation
+  authority remains inside mounted feature controllers.
+- A desktop-only viewport guard prevents narrow private rendering without inventing a mobile
+  fallback, while retaining draft/focus state across a temporary resize.
+- A bounded one-release cleanup retires only the exact prior Raz Trader worker/cache namespace;
+  the final application itself has no PWA runtime.
+- Authentication, multi-user concurrency, brokerage integration, tax-lot accounting, and cloud
+  deployment are intentionally outside the local feature.

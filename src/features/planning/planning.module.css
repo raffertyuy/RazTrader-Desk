@@ -1,0 +1,145 @@
+.panel {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-end: 10px;
+}
+
+.header h2,
+.header p,
+.empty,
+.metadata,
+.panel h3 {
+  margin: 0;
+}
+
+.header h2 {
+  font-size: var(--font-section);
+}
+
+.sourceLabel {
+  color: var(--accent);
+  font-size: var(--font-meta);
+  font-weight: 750;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.thesisSections {
+  display: grid;
+  gap: 10px;
+}
+
+.thesisSections > div {
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--border);
+}
+
+.thesisSections h3 {
+  margin-block-end: 4px;
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+  text-transform: uppercase;
+}
+
+.metadata,
+.empty {
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+}
+
+.tableRegion {
+  max-width: 100%;
+  overflow: auto;
+}
+
+.targetsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-meta);
+}
+
+.targetsTable th,
+.targetsTable td {
+  padding: 7px 8px;
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.targetsTable th {
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.targetValue {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.targetActions,
+.inlineActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.targetActions {
+  min-width: 210px;
+}
+
+.editorForm {
+  display: grid;
+  gap: 12px;
+}
+
+.error {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--negative);
+  border-radius: var(--radius-sm);
+  color: var(--negative);
+}
+
+.status {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+}
+
+.analystGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.analystGrid div {
+  display: grid;
+  gap: 2px;
+}
+
+.analystGrid dt {
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.analystGrid dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

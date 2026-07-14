@@ -1,0 +1,43 @@
+# Dependencies and framework output
+node_modules/
+.next/
+out/
+dist/
+build/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Private local application state
+.data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+*.backup
+/backups/
+/exports/
+
+# Test and quality artifacts
+coverage/
+playwright-report/
+test-results/
+.playwright-mcp/
+.vitest/
+*.log
+npm-debug.log*
+
+# IDE and operating-system artifacts
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+.idea/
+.vscode/
+
+# TypeScript caches
+*.tsbuildinfo

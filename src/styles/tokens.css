@@ -1,0 +1,111 @@
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #f1efe9;
+  --surface: #faf9f6;
+  --surface-raised: #ffffff;
+  --surface-subtle: #e9e6df;
+  --surface-strong: #ded9cf;
+  --text: #1c2128;
+  --text-muted: #59616b;
+  --text-faint: #737b85;
+  --border: #d1ccc2;
+  --border-strong: #9b958b;
+  --brand: #1a3047;
+  --brand-hover: #11263b;
+  --shell: #111a24;
+  --shell-raised: #182432;
+  --shell-text: #eef1f4;
+  --shell-muted: #9eabb8;
+  --accent: #ae5c20;
+  --accent-hover: #954d1d;
+  --accent-foreground: #ffffff;
+  --accent-soft: #f4e1cf;
+  --focus: #1769aa;
+  --positive: #0a6b50;
+  --positive-soft: #dceee7;
+  --negative: #a33d37;
+  --negative-soft: #f3dfdc;
+  --warning: #8b5c10;
+  --warning-soft: #f2e8cd;
+  --info: #315f86;
+  --info-soft: #dfe9f1;
+  --overlay: rgb(10 15 21 / 58%);
+  --shadow: 0 18px 50px rgb(20 25 31 / 18%);
+
+  --workspace-rail: 216px;
+  --workspace-command: 52px;
+  --workspace-status: 28px;
+  --workspace-inset: 16px;
+  --workspace-gap: 16px;
+  --compact-gap: 8px;
+  --toolbar-height: 48px;
+  --table-header-height: 36px;
+  --table-row-height: 44px;
+  --control-compact: 32px;
+  --control-height: 36px;
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
+
+  --font-meta: 0.75rem;
+  --font-table: 0.8125rem;
+  --font-action: 0.875rem;
+  --font-section: 1.125rem;
+  --font-page: 1.5rem;
+
+  /* Compatibility aliases keep staged primitives theme-aware while legacy.css is retired. */
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-subtle);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-text-subtle: var(--text-faint);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent);
+  --color-focus: var(--focus);
+  --color-warning-border: var(--warning);
+  --color-warning-surface: var(--warning-soft);
+  --color-danger-border: var(--negative);
+  --color-danger-surface: var(--negative-soft);
+  --color-danger-text: var(--negative);
+  --radius-control: var(--radius-sm);
+  --radius-panel: var(--radius);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #15191f;
+  --surface: #1c2229;
+  --surface-raised: #232a33;
+  --surface-subtle: #282f38;
+  --surface-strong: #343c46;
+  --text: #f1eee8;
+  --text-muted: #b4bbc3;
+  --text-faint: #929ba6;
+  --border: #39414b;
+  --border-strong: #646e79;
+  --brand: #9fb9d1;
+  --brand-hover: #c0d3e4;
+  --shell: #0b1118;
+  --shell-raised: #141f2a;
+  --shell-text: #f0f3f5;
+  --shell-muted: #9daab7;
+  --accent: #e49a55;
+  --accent-hover: #f0b174;
+  --accent-foreground: #1c2128;
+  --accent-soft: #3d2b1e;
+  --focus: #72b5ef;
+  --positive: #66c7a0;
+  --positive-soft: #183a30;
+  --negative: #f18a82;
+  --negative-soft: #452321;
+  --warning: #e5b45f;
+  --warning-soft: #3c311e;
+  --info: #8cb9de;
+  --info-soft: #203448;
+  --overlay: rgb(0 0 0 / 68%);
+  --shadow: 0 20px 56px rgb(0 0 0 / 42%);
+}

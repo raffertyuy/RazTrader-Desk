@@ -1,0 +1,42 @@
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px;
+  gap: 12px;
+}
+
+.results {
+  display: grid;
+  gap: 1px;
+  margin-block-start: 16px;
+  border: 1px solid var(--border);
+  background: var(--border);
+}
+
+.result {
+  display: flex;
+  min-height: 68px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+  background: var(--surface);
+}
+
+.result > div:first-child {
+  display: grid;
+  min-width: 0;
+}
+
+.result span,
+.result small {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}

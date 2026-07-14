@@ -1,0 +1,15 @@
+symbol,shares,avg_cost,date,notes,asset_type
+AAPL,42,274.07,,"Long-term core big tech, DCA on dips, no exit target",us_stock
+AVGO,32,365.40,,"4-week swing on AI networking momentum, target +10% (~402), cut if closes below 340",us_stock
+BRK.B,25,484.62,,"Long-term compounder / defensive ballast, hold indefinitely",us_stock
+GOOG,40,337.63,,"Long-term big tech, DCA position, holding through AI buildout",us_stock
+IAUM,270,45.39,,"Gold hedge, long-term DCA, keep ~5-10% of portfolio",us_stock
+IBIT,296,41.58,,"Bitcoin allocation via ETF, long-term DCA, rebalance yearly",us_stock
+INTC,202,61.35,,"4-week swing on foundry turnaround news, target +10% (~67.50), stop below 56",us_stock
+MSFT,28,415.88,,"Long-term core big tech, DCA, no exit target",us_stock
+NVDA,70,192.35,,"Long-term AI infrastructure holding, DCA on pullbacks, trim only if position exceeds 15% of portfolio",us_stock
+RGTI,663,18.81,,"4-week quantum computing swing, target +10% (~20.70), tight stop at 16.50 - high volatility",us_stock
+SPCX,10,150.30,,"4-week swing on SpaceX pre-IPO buzz, target +10% (~165), exit on time stop regardless",us_stock
+TSLA,28,400.13,,"4-week swing into delivery numbers, target +10% (~440), stop below 370",us_stock
+VOO,18,74.79,,"Core S&P 500 ETF, long-term DCA every month, never sell",us_stock
+ES3,100,5.432,,"STI ETF for SGD exposure, long-term DCA, hold for dividends",sg_stock

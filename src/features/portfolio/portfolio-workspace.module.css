@@ -1,0 +1,254 @@
+.workspace {
+  display: grid;
+  min-width: 0;
+  min-height: 100%;
+  align-content: start;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+.heading {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.heading p,
+.heading h1,
+.heading span {
+  margin: 0;
+}
+
+.headingActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.heading p,
+.eyebrow {
+  color: var(--accent);
+  font-size: var(--font-meta);
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.heading h1 {
+  font-size: var(--font-page);
+  line-height: 1.15;
+}
+
+.heading span {
+  color: var(--text-muted);
+}
+
+.importLink,
+.openPosition {
+  display: inline-flex;
+  min-height: var(--control-height);
+  align-items: center;
+  justify-content: center;
+  padding-inline: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.openPosition {
+  min-width: 56px;
+  min-height: 32px;
+  padding-inline: 8px;
+  font-size: var(--font-meta);
+}
+
+.summaryStrip {
+  display: grid;
+  min-width: 0;
+  min-height: 78px;
+  grid-template-columns: minmax(156px, 0.8fr) minmax(0, 4.2fr);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.summaryAuthority {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding: 8px 12px;
+  border-inline-end: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.summaryAuthority strong {
+  font-size: var(--font-action);
+}
+
+.summaryAuthority > span:last-child {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aggregateMetrics {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(5, minmax(142px, 1fr));
+  overflow: auto hidden;
+}
+
+.aggregateMetric {
+  display: grid;
+  min-width: 142px;
+  align-content: center;
+  gap: 3px;
+  padding: 8px 10px;
+  border-inline-end: 1px solid var(--border);
+}
+
+.aggregateMetric:last-child {
+  border-inline-end: 0;
+}
+
+.aggregateMetric > span {
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+}
+
+.aggregateMetric strong {
+  overflow: hidden;
+  font-size: var(--font-action);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.currencyBreakdown {
+  display: grid;
+  min-width: 0;
+  min-height: 72px;
+  grid-template-columns: minmax(540px, 1.5fr) minmax(340px, 1fr);
+  gap: 8px;
+}
+
+.nativeSubtotals,
+.conversions {
+  display: flex;
+  min-width: 0;
+  overflow: auto hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.nativeSubtotal {
+  display: grid;
+  min-width: 470px;
+  grid-template-columns: 86px repeat(5, minmax(70px, 1fr));
+  align-items: center;
+  padding: 7px 10px;
+  border-inline-end: 1px solid var(--border);
+}
+
+.nativeSubtotal:last-child {
+  border-inline-end: 0;
+}
+
+.nativeHeading,
+.nativeValue {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.nativeHeading {
+  justify-items: start;
+}
+
+.nativeValue {
+  padding-inline: 7px;
+  border-inline-start: 1px solid var(--border);
+}
+
+.nativeValue > span:first-child {
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+}
+
+.nativeValue > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversion {
+  display: flex;
+  min-width: max-content;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  white-space: nowrap;
+}
+
+.conversion > span:not(:last-child),
+.conversion time {
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.identity {
+  display: grid;
+  min-width: 0;
+  color: var(--text);
+  line-height: 1rem;
+  text-decoration: none;
+}
+
+.identity strong,
+.identity span {
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.identity span {
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-weight: 400;
+}
+
+.unrealizedValue,
+.freshness {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.freshness {
+  max-width: 430px;
+}
+
+.freshness > span:first-child {
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .importLink,
+  .openPosition {
+    transition: none;
+  }
+}

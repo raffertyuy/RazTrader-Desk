@@ -1,0 +1,187 @@
+"use client";
+
+import { ArrowLeft, RefreshCw } from "lucide-react";
+import Link from "next/link";
+
+import { AsyncRegion } from "@/components/ui/async-region";
+import { Button } from "@/components/ui/button";
+import { ChangeValue } from "@/features/market-data/change-value";
+import { ExtendedSession } from "@/features/market-data/extended-session";
+import { MoneyValue } from "@/features/market-data/money-value";
+import {
+  providerStatusFromRegionKinds,
+  useProviderStatusReport,
+} from "@/features/market-data/presentation-context";
+import type { RefreshSection } from "@/lib/client/contracts/market-data";
+
+import { AnalystTargetsPanel, EarningsPanel } from "./analyst-earnings-panel";
+import { FinancialChart } from "./chart/financial-chart";
+import { DividendPanel } from "./dividend-panel";
+import { FundamentalsPanel } from "./fundamentals-panel";
+import { NewsPanel } from "./news-panel";
+import styles from "./research-workspace.module.css";
+import { useAssetResearch } from "./use-asset-research";
+
+function retry(
+  retrySection: (section: RefreshSection) => void | Promise<void>,
+  section: RefreshSection,
+) {
+  return () => void retrySection(section);
+}
+
+export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }>) {
+  const research = useAssetResearch(assetId);
+  const states = [
+    research.quote,
+    research.chart,
+    research.fundamentals,
+    research.analystTarget,
+    research.earnings,
+    research.dividends,
+    research.news,
+  ] as const;
+  useProviderStatusReport(
+    `research:${assetId}`,
+    providerStatusFromRegionKinds(states.map((state) => state.kind)),
+  );
+  if (research.asset === undefined) {
+    const loading = research.quote.kind === "initialLoading";
+    return (
+      <section className={styles.resourceState} role="region" aria-label="Asset research">
+        <h1>{loading ? "Loading asset research…" : "Asset research unavailable"}</h1>
+        <p>
+          {loading
+            ? "Opening the selected asset through the local research boundary."
+            : "The selected asset could not be loaded through the local server."}
+        </p>
+        {loading ? null : (
+          <Button onClick={() => void research.retrySection("QUOTE")}>Try again</Button>
+        )}
+      </section>
+    );
+  }
+  const asset = research.asset;
+  const refreshing = research.isRefreshing || states.some((state) => state.kind === "refreshing");
+
+  return (
+    <section
+      className={styles.workspace}
+      role="region"
+      aria-label={`${asset.displaySymbol} asset research`}
+    >
+      <header className={styles.header}>
+        <div>
+          <Link className={styles.backLink} href="/watchlist">
+            <ArrowLeft size={15} aria-hidden="true" /> Back to Watchlist
+          </Link>
+          <p>{asset.assetType.replaceAll("_", " ")} research</p>
+          <h1>{asset.displaySymbol}</h1>
+          <span>
+            {asset.name ?? asset.providerSymbol} · {asset.exchangeName ?? "Exchange unavailable"} ·{" "}
+            {asset.nativeCurrency}
+          </span>
+        </div>
+        <Button
+          aria-label="Refresh research"
+          disabled={refreshing}
+          onClick={() => void research.refresh()}
+        >
+          <RefreshCw size={16} aria-hidden="true" />
+          {refreshing ? "Refreshing…" : "Refresh research"}
+        </Button>
+      </header>
+
+      <AsyncRegion
+        label="Quote and provenance"
+        state={research.quote}
+        emptyMessage="No quote is available for this asset."
+        onRetry={retry(research.retrySection, "QUOTE")}
+      >
+        {({ data }) => (
+          <div className={styles.quoteStrip}>
+            <div>
+              <span>Last available price</span>
+              <strong>
+                <MoneyValue value={data.regularMarketPrice} currency={data.currency} />
+              </strong>
+            </div>
+            <div>
+              <span>Regular move</span>
+              <strong>
+                <ChangeValue
+                  value={data.regularMarketChange}
+                  percent={data.regularMarketChangePercent}
+                  currency={data.currency}
+                />
+              </strong>
+            </div>
+            <div>
+              <span>Extended session</span>
+              <ExtendedSession
+                extended={data.extended}
+                assetType={asset.assetType}
+                currency={data.currency}
+                compact
+              />
+            </div>
+          </div>
+        )}
+      </AsyncRegion>
+
+      <section className={styles.primary} aria-label="Primary research">
+        <AsyncRegion
+          label="Price chart"
+          state={research.chart}
+          emptyMessage="No chart history is available."
+          onRetry={retry(research.retrySection, "CHART")}
+        >
+          {({ data }) => (
+            <div className={styles.chartPanel}>
+              <div className={styles.panelHeading}>
+                <div>
+                  <p>Raw price basis</p>
+                  <h2>Price &amp; technicals</h2>
+                </div>
+                <span>
+                  {data.bars.length} bars · {data.interval}
+                </span>
+              </div>
+              <FinancialChart
+                chart={data}
+                range={research.range}
+                interval={research.interval}
+                active={research.active}
+                onRange={research.setRange}
+                onInterval={research.setInterval}
+                onToggle={research.toggleIndicator}
+              />
+            </div>
+          )}
+        </AsyncRegion>
+
+        <aside className={styles.facts} aria-label="Research facts">
+          <FundamentalsPanel
+            state={research.fundamentals}
+            onRetry={retry(research.retrySection, "FUNDAMENTALS")}
+          />
+        </aside>
+      </section>
+
+      <section className={styles.evidence} aria-label="Research evidence">
+        <AnalystTargetsPanel
+          state={research.analystTarget}
+          onRetry={retry(research.retrySection, "ANALYST_TARGETS")}
+        />
+        <EarningsPanel
+          state={research.earnings}
+          onRetry={retry(research.retrySection, "EARNINGS")}
+        />
+        <DividendPanel
+          state={research.dividends}
+          onRetry={retry(research.retrySection, "DIVIDENDS")}
+        />
+        <NewsPanel state={research.news} onRetry={retry(research.retrySection, "NEWS")} />
+      </section>
+    </section>
+  );
+}

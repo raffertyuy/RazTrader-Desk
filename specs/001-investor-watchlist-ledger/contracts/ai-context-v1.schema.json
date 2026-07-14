@@ -1,0 +1,288 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raz-trader.local/schemas/ai-context-v1.schema.json",
+  "title": "Raz Trader Read-Only AI Context v1",
+  "description": "Read-only informational context. It has no mutation or trade operations.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schemaVersion",
+    "generatedAt",
+    "readOnly",
+    "disclaimer",
+    "watchlist",
+    "positions",
+    "ledgerEvents",
+    "theses",
+    "personalTargets",
+    "cachedQuotes",
+    "cachedNews",
+    "completeness"
+  ],
+  "properties": {
+    "schema": { "const": "raz-trader-watchlist-ai-context" },
+    "schemaVersion": { "const": "1.0" },
+    "generatedAt": { "$ref": "#/$defs/timestamp" },
+    "readOnly": { "const": true },
+    "disclaimer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "watchlist": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": { "$ref": "#/$defs/watchlistItem" }
+    },
+    "positions": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": { "$ref": "#/$defs/position" }
+    },
+    "ledgerEvents": {
+      "type": "array",
+      "maxItems": 200000,
+      "items": { "$ref": "#/$defs/ledgerEvent" }
+    },
+    "theses": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": { "$ref": "#/$defs/thesis" }
+    },
+    "personalTargets": {
+      "type": "array",
+      "maxItems": 50000,
+      "items": { "$ref": "#/$defs/target" }
+    },
+    "cachedQuotes": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": { "$ref": "#/$defs/quote" }
+    },
+    "cachedNews": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": { "$ref": "#/$defs/news" }
+    },
+    "completeness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["marketDataComplete", "missingAssetIds", "warnings"],
+      "properties": {
+        "marketDataComplete": { "type": "boolean" },
+        "missingAssetIds": {
+          "type": "array",
+          "maxItems": 10000,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/uuid" }
+        },
+        "warnings": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": { "type": "string", "maxLength": 500 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "uuid": { "type": "string", "format": "uuid" },
+    "timestamp": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "decimal": {
+      "type": "string",
+      "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$",
+      "maxLength": 59
+    },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "contentClass": {
+      "enum": ["USER_ENTERED", "PROVIDER_SOURCED", "CALCULATED", "AI_GENERATED"]
+    },
+    "freshness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "provider", "fetchedAt", "lastSuccessAt"],
+      "properties": {
+        "status": { "enum": ["FRESH", "DELAYED", "CACHED", "STALE", "UNAVAILABLE"] },
+        "provider": { "enum": ["YAHOO", "FIXTURE"] },
+        "sourceAt": {
+          "anyOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }]
+        },
+        "fetchedAt": {
+          "anyOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }]
+        },
+        "lastSuccessAt": {
+          "anyOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }]
+        },
+        "errorCode": { "type": ["string", "null"], "maxLength": 64 }
+      }
+    },
+    "watchlistItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assetId",
+        "displaySymbol",
+        "providerSymbol",
+        "assetType",
+        "nativeCurrency",
+        "sortOrder"
+      ],
+      "properties": {
+        "assetId": { "$ref": "#/$defs/uuid" },
+        "displaySymbol": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "providerSymbol": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "name": { "type": ["string", "null"], "maxLength": 256 },
+        "assetType": { "type": "string", "maxLength": 32 },
+        "nativeCurrency": { "$ref": "#/$defs/currency" },
+        "sortOrder": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assetId",
+        "displaySymbol",
+        "quantity",
+        "averageCost",
+        "costBasis",
+        "currency",
+        "realizedProfitLoss",
+        "contentClass",
+        "calculatedAt"
+      ],
+      "properties": {
+        "assetId": { "$ref": "#/$defs/uuid" },
+        "displaySymbol": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "quantity": { "$ref": "#/$defs/decimal" },
+        "averageCost": { "$ref": "#/$defs/decimal" },
+        "costBasis": { "$ref": "#/$defs/decimal" },
+        "currency": { "$ref": "#/$defs/currency" },
+        "realizedProfitLoss": { "$ref": "#/$defs/decimal" },
+        "unrealizedProfitLoss": {
+          "anyOf": [{ "$ref": "#/$defs/decimal" }, { "type": "null" }]
+        },
+        "marketValue": {
+          "anyOf": [{ "$ref": "#/$defs/decimal" }, { "type": "null" }]
+        },
+        "contentClass": { "const": "CALCULATED" },
+        "calculatedAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "ledgerEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "assetId",
+        "eventType",
+        "effectiveAt",
+        "quantity",
+        "pricePerUnit",
+        "currency",
+        "fees",
+        "contentClass"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "assetId": { "$ref": "#/$defs/uuid" },
+        "eventType": { "enum": ["BUY", "SELL", "POSITION_SNAPSHOT"] },
+        "effectiveAt": { "$ref": "#/$defs/timestamp" },
+        "quantity": { "$ref": "#/$defs/decimal" },
+        "pricePerUnit": { "$ref": "#/$defs/decimal" },
+        "currency": { "$ref": "#/$defs/currency" },
+        "fees": { "$ref": "#/$defs/decimal" },
+        "notesMarkdown": { "type": ["string", "null"], "maxLength": 8192 },
+        "contentClass": { "const": "USER_ENTERED" }
+      }
+    },
+    "thesis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assetId", "contentClass", "updatedAt"],
+      "properties": {
+        "assetId": { "$ref": "#/$defs/uuid" },
+        "entryRationale": { "type": ["string", "null"], "maxLength": 8192 },
+        "fundamentalThesis": { "type": ["string", "null"], "maxLength": 8192 },
+        "technicalSetup": { "type": ["string", "null"], "maxLength": 8192 },
+        "risks": { "type": ["string", "null"], "maxLength": 8192 },
+        "intendedHoldingPeriod": { "type": ["string", "null"], "maxLength": 256 },
+        "exitConditions": { "type": ["string", "null"], "maxLength": 8192 },
+        "invalidationConditions": { "type": ["string", "null"], "maxLength": 8192 },
+        "reviewAt": {
+          "anyOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }]
+        },
+        "contentClass": { "const": "USER_ENTERED" },
+        "updatedAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "assetId", "value", "currency", "status", "contentClass", "updatedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "assetId": { "$ref": "#/$defs/uuid" },
+        "value": { "$ref": "#/$defs/decimal" },
+        "currency": { "$ref": "#/$defs/currency" },
+        "targetAt": {
+          "anyOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }]
+        },
+        "horizon": { "type": ["string", "null"], "maxLength": 256 },
+        "status": { "enum": ["ACTIVE", "MET", "CANCELLED"] },
+        "notesMarkdown": { "type": ["string", "null"], "maxLength": 8192 },
+        "contentClass": { "const": "USER_ENTERED" },
+        "updatedAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "quote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assetId", "providerSymbol", "currency", "session", "contentClass", "freshness"],
+      "properties": {
+        "assetId": { "$ref": "#/$defs/uuid" },
+        "providerSymbol": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "price": {
+          "anyOf": [{ "$ref": "#/$defs/decimal" }, { "type": "null" }]
+        },
+        "previousClose": {
+          "anyOf": [{ "$ref": "#/$defs/decimal" }, { "type": "null" }]
+        },
+        "currency": { "$ref": "#/$defs/currency" },
+        "session": { "enum": ["PRE", "REGULAR", "POST", "FOREX", "CLOSED", "UNKNOWN"] },
+        "contentClass": { "const": "PROVIDER_SOURCED" },
+        "freshness": { "$ref": "#/$defs/freshness" }
+      }
+    },
+    "news": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "assetIds",
+        "headline",
+        "publisher",
+        "publishedAt",
+        "contentClass",
+        "freshness"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "assetIds": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/uuid" }
+        },
+        "headline": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "publisher": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "publishedAt": { "$ref": "#/$defs/timestamp" },
+        "summary": { "type": ["string", "null"], "maxLength": 1024 },
+        "articleUrl": { "type": ["string", "null"], "format": "uri", "maxLength": 2048 },
+        "contentClass": { "const": "PROVIDER_SOURCED" },
+        "freshness": { "$ref": "#/$defs/freshness" }
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">RazTrader Desk</title>
+  <rect width="64" height="64" rx="12" fill="#111a24" />
+  <path d="M15 49V15h17c10 0 16 5 16 13 0 6-3 10-9 12l10 9H37l-8-8h-5v8h-9zm9-16h7c5 0 7-2 7-5s-2-5-7-5h-7v10z" fill="#e49a55" />
+  <path d="m40 16 8-8m0 0v8m0-8h-8" fill="none" stroke="#66c7a0" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" />
+</svg>

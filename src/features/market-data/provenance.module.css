@@ -1,0 +1,129 @@
+.provenance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  min-width: 0;
+  padding-block: 6px;
+  border-block: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.item {
+  display: inline-flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.item > span:first-child {
+  color: var(--text-faint);
+}
+
+.item strong,
+.item time {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.timezone {
+  color: var(--text-faint);
+  font-size: 0.6875rem;
+}
+
+.absoluteTimestamp {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.compact {
+  display: grid;
+  width: clamp(280px, 22vw, 340px);
+  min-width: 280px;
+  max-width: 340px;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 1px 12px;
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  line-height: 0.9rem;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.compactPrimary,
+.compact .item {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.compactPrimary {
+  grid-column: 1 / -1;
+  overflow: hidden;
+}
+
+.compactPrimary > span:not(:first-child),
+.compact .item time,
+.compact .issue {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compact .item {
+  overflow: hidden;
+}
+
+.compact .item time {
+  min-width: 0;
+}
+
+.compactDetails summary {
+  color: var(--accent);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.compactDetails {
+  min-width: 0;
+}
+
+.compactDetails > div {
+  display: grid;
+  gap: 2px;
+  padding-block-start: 3px;
+}
+
+.issue {
+  flex: 0 0 auto;
+  color: var(--negative);
+  white-space: nowrap;
+}
+
+.details summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.details summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.details > div {
+  display: grid;
+  gap: 4px;
+  padding-block-start: 6px;
+}

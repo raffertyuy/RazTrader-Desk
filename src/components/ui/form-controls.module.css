@@ -1,0 +1,39 @@
+.field {
+  display: grid;
+  gap: 5px;
+}
+
+.field > label {
+  color: var(--text);
+  font-size: var(--font-meta);
+  font-weight: 700;
+}
+
+.control {
+  width: 100%;
+  min-height: var(--control-height);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  padding: 6px 9px;
+}
+
+.textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+
+.hint,
+.error {
+  font-size: var(--font-meta);
+}
+
+.hint {
+  color: var(--text-muted);
+}
+
+.error {
+  color: var(--negative);
+  font-weight: 650;
+}

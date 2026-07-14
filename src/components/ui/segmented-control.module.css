@@ -1,0 +1,25 @@
+.control {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--border);
+}
+
+.control button {
+  min-height: var(--control-compact);
+  border: 0;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0 10px;
+  font-size: var(--font-meta);
+  font-weight: 650;
+}
+
+.control button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--text);
+}

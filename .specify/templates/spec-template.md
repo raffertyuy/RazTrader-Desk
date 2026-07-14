@@ -98,6 +98,27 @@
 - **FR-006**: System MUST authenticate users via [NEEDS CLARIFICATION: auth method not specified - email/password, SSO, OAuth?]
 - **FR-007**: System MUST retain user data for [NEEDS CLARIFICATION: retention period not specified]
 
+### Quality, Security & Resilience Requirements *(include applicable dimensions)*
+
+<!--
+  Add only requirements affected by this feature. Do not create "unchanged" requirements solely
+  to force unrelated regression suites. Relevant dimensions can include accounting/data integrity,
+  local/offline/provider failure, validation/privacy/security, desktop accessibility/UX,
+  provenance/freshness, performance, and risk-proportionate verification.
+-->
+
+- **QR-001**: System MUST [specific, testable quality/security/resilience outcome]
+
+### Out of Scope *(mandatory)*
+
+- [Explicitly excluded capability or integration]
+
+### Requirement Traceability *(mandatory)*
+
+| Requirement | User Story / Scenario | Success Criterion | Planned Evidence |
+|-------------|-----------------------|-------------------|------------------|
+| FR-001 | US1 / Scenario 1 | SC-001 | [smallest sufficient automated or manual evidence] |
+
 ### Key Entities *(include if feature involves data)*
 
 - **[Entity 1]**: [What it represents, key attributes without implementation]
