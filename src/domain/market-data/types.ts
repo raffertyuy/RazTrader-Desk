@@ -16,34 +16,11 @@ export type ProviderName = "YAHOO" | "IBKR" | "FIXTURE";
 export type ProviderMode = "LIVE" | "FIXTURE" | "OFFLINE";
 export type AssetType = "US_STOCK" | "US_ETF" | "SG_STOCK" | "SG_ETF" | "FOREX";
 export type ChartInterval =
-  | "1m"
-  | "2m"
-  | "5m"
-  | "15m"
-  | "30m"
-  | "60m"
-  | "90m"
-  | "1h"
-  | "1d"
-  | "5d"
-  | "1wk"
-  | "1mo"
-  | "3mo";
+  "1m" | "2m" | "5m" | "15m" | "30m" | "60m" | "90m" | "1h" | "1d" | "5d" | "1wk" | "1mo" | "3mo";
 export type MarketSession =
-  | "PRE_MARKET"
-  | "REGULAR"
-  | "POST_MARKET"
-  | "CLOSED"
-  | "FOREX_WEEKDAY"
-  | "UNKNOWN";
+  "PRE_MARKET" | "REGULAR" | "POST_MARKET" | "CLOSED" | "FOREX_WEEKDAY" | "UNKNOWN";
 export type FreshnessState =
-  | "LIVEISH"
-  | "DELAYED"
-  | "FRESH"
-  | "CACHED"
-  | "STALE"
-  | "UNAVAILABLE"
-  | "NOT_APPLICABLE";
+  "LIVEISH" | "DELAYED" | "FRESH" | "CACHED" | "STALE" | "UNAVAILABLE" | "NOT_APPLICABLE";
 
 export interface ProviderRequestContext {
   readonly signal: AbortSignal;

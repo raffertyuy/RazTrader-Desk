@@ -45,17 +45,7 @@ const SYMBOL_PATTERN = /^[A-Z0-9 .&/-]{1,32}$/;
 const CONID_PATTERN = /^\d{1,20}$/;
 const FIELD_PATTERN = /^\d{1,5}$/;
 const PERIOD_PATTERN = /^\d{1,3}[dwm y]$/;
-const BAR_VALUES = new Set([
-  "1min",
-  "2min",
-  "5min",
-  "15min",
-  "30min",
-  "1h",
-  "1d",
-  "1w",
-  "1m",
-]);
+const BAR_VALUES = new Set(["1min", "2min", "5min", "15min", "30min", "1h", "1d", "1w", "1m"]);
 
 function parseRetryAfter(value: string | string[] | undefined): number | null {
   const text = Array.isArray(value) ? value[0] : value;
@@ -184,7 +174,9 @@ export class IbkrMarketDataClient {
     } = {},
   ) {
     this.transport = options.transport ?? new NodeIbkrMarketDataTransport(config);
-    this.sleep = options.sleep ?? ((milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)));
+    this.sleep =
+      options.sleep ??
+      ((milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)));
     this.nowMs = options.nowMs ?? Date.now;
   }
 
@@ -214,10 +206,18 @@ export class IbkrMarketDataClient {
     fields: readonly string[],
     signal: AbortSignal,
   ): Promise<unknown> {
-    if (conids.length < 1 || conids.length > 100 || conids.some((value) => !CONID_PATTERN.test(value))) {
+    if (
+      conids.length < 1 ||
+      conids.length > 100 ||
+      conids.some((value) => !CONID_PATTERN.test(value))
+    ) {
       throw new TypeError("The IBKR snapshot conid list is invalid.");
     }
-    if (fields.length < 1 || fields.length > 50 || fields.some((value) => !FIELD_PATTERN.test(value))) {
+    if (
+      fields.length < 1 ||
+      fields.length > 50 ||
+      fields.some((value) => !FIELD_PATTERN.test(value))
+    ) {
       throw new TypeError("The IBKR snapshot field list is invalid.");
     }
     await this.ensureBootstrap(signal);
