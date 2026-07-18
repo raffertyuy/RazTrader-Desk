@@ -113,7 +113,7 @@
         "exchange": { "$ref": "#/$defs/nullableShortText" },
         "exchangeTimezone": { "$ref": "#/$defs/nullableShortText" },
         "nativeCurrency": { "$ref": "#/$defs/currency" },
-        "provider": { "enum": ["YAHOO", "IBKR", "FIXTURE"] },
+        "provider": { "const": "YAHOO" },
         "providerId": { "$ref": "#/$defs/nullableShortText" },
         "metadataSource": { "enum": ["USER", "INFERRED", "PROVIDER"] },
         "enrichmentStatus": { "enum": ["PENDING", "RESOLVED", "FAILED"] },

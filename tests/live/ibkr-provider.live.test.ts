@@ -54,10 +54,7 @@ describe.runIf(live)("bounded IBKR paper-account market-data observation", () =>
     });
 
     await expect(
-      provider.getFxQuote(
-        { provider: "IBKR", providerSymbol: "USDSGD=X" },
-        context(),
-      ),
+      provider.getFxQuote({ provider: "IBKR", providerSymbol: "USDSGD=X" }, context()),
     ).resolves.toMatchObject({
       provider: "IBKR",
       baseCurrency: "USD",

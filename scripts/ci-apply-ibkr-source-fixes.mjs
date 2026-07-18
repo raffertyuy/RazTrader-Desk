@@ -17,10 +17,7 @@ for (const path of [
   "src/domain/backup/backup-schema.ts",
   "specs/001-investor-watchlist-ledger/contracts/backup-v1.schema.json",
 ]) {
-  await writeFile(
-    path,
-    execFileSync("git", ["show", `origin/main:${path}`], { encoding: "utf8" }),
-  );
+  await writeFile(path, execFileSync("git", ["show", `origin/main:${path}`], { encoding: "utf8" }));
 }
 
 await update("src/lib/client/contracts/market-data.ts", (source) => {
@@ -36,7 +33,7 @@ await update("src/lib/client/contracts/market-data.ts", (source) => {
   if (!next.includes("export interface ProviderFallbackDto")) {
     next = next.replace(
       "export interface CacheMetadataDto {",
-      'export interface ProviderFallbackDto {\n  readonly attemptedProvider: MarketDataProvider;\n  readonly reasonCode: string;\n}\n\nexport interface CacheMetadataDto {',
+      "export interface ProviderFallbackDto {\n  readonly attemptedProvider: MarketDataProvider;\n  readonly reasonCode: string;\n}\n\nexport interface CacheMetadataDto {",
     );
   }
   if (!next.includes("readonly fallback?: ProviderFallbackDto | null;")) {
@@ -163,7 +160,7 @@ await update("src/infrastructure/db/schema.ts", (source) => {
       'export const marketProviders = ["YAHOO", "IBKR", "FIXTURE"] as const;\nexport const providerBindingStatuses = ["RESOLVED", "AMBIGUOUS", "FAILED", "DISABLED"] as const;\nexport const providerIdentityConfidences = ["CONFIRMED", "PARTIAL"] as const;\n',
     );
   }
-  if (!next.includes('export const assetProviderBindings = sqliteTable(')) {
+  if (!next.includes("export const assetProviderBindings = sqliteTable(")) {
     next = next.replace(
       "export const importBatches = sqliteTable(",
       `${bindingTable}export const importBatches = sqliteTable(`,

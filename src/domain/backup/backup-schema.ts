@@ -33,7 +33,7 @@ export const backupAssetSchema = z
     exchange: nullableShortTextSchema.optional(),
     exchangeTimezone: nullableShortTextSchema.optional(),
     nativeCurrency: currencyCodeSchema,
-    provider: z.enum(["YAHOO", "IBKR", "FIXTURE"]),
+    provider: z.literal("YAHOO"),
     providerId: nullableShortTextSchema.optional(),
     metadataSource: z.enum(["USER", "INFERRED", "PROVIDER"]),
     enrichmentStatus: z.enum(["PENDING", "RESOLVED", "FAILED"]),
