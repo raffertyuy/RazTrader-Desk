@@ -7,10 +7,10 @@ source = source
     'import {\n  MarketDataProviderError,\n  type MarketDataProvider,\n} from "@/application/ports/market-data-provider";',
     'import type { MarketDataProvider } from "@/application/ports/market-data-provider";',
   )
-  .replace('  ChartRequest,\n', "")
-  .replace('  NormalizedChart,\n', "")
-  .replace('  ProviderFailure,\n', "")
-  .replace('  ProviderItemResult,\n', "")
+  .replace("  ChartRequest,\n", "")
+  .replace("  NormalizedChart,\n", "")
+  .replace("  ProviderFailure,\n", "")
+  .replace("  ProviderItemResult,\n", "")
   .replace(
     /\nfunction failure\(code: ProviderFailure\["code"\]\): ProviderFailure \{[\s\S]*?\n\}\n\nfunction capabilities/,
     "\nfunction capabilities",

@@ -112,7 +112,9 @@ describe("provider binding repository", () => {
 
     expect(
       database.client.sqlite
-        .prepare("SELECT COUNT(*) AS count FROM asset_provider_bindings WHERE asset_id = ? AND provider = 'IBKR'")
+        .prepare(
+          "SELECT COUNT(*) AS count FROM asset_provider_bindings WHERE asset_id = ? AND provider = 'IBKR'",
+        )
         .get(ASSET_ID),
     ).toEqual({ count: 1 });
     expect(bindings.findResolvedByCanonicalSymbol("ES3.SI")?.providerExternalId).toBe("654321");

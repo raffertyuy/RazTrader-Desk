@@ -1,18 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  MarketDataProviderError,
-  type MarketDataProvider,
-} from "@/application/ports/market-data-provider";
+import type { MarketDataProvider } from "@/application/ports/market-data-provider";
 import type {
-  ChartRequest,
-  NormalizedChart,
   NormalizedFxQuote,
   NormalizedQuote,
   ProviderAssetRef,
   ProviderCapabilities,
-  ProviderFailure,
-  ProviderItemResult,
   ProviderRequestContext,
 } from "@/domain/market-data/types";
 import { HybridMarketDataProvider } from "@/infrastructure/market-data/ibkr/hybrid-provider";
@@ -68,17 +61,6 @@ const AAPL_SNAPSHOT = [
     _updated: Date.parse(NOW),
   },
 ];
-
-function failure(code: ProviderFailure["code"]): ProviderFailure {
-  return {
-    code,
-    occurredAt: NOW,
-    provider: "IBKR",
-    retryable: false,
-    retryAfterSeconds: null,
-    safeMessage: "IBKR unavailable in deterministic test.",
-  };
-}
 
 function capabilities(provider: "YAHOO" | "IBKR"): ProviderCapabilities {
   return {
