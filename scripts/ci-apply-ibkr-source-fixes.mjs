@@ -7,6 +7,26 @@ const replacements = [
     to: 'supportedCapabilities: ["SEARCH", "QUOTE", "CHART", "FX"] as const,',
   },
   {
+    path: "src/infrastructure/market-data/ibkr/ibkr-provider.ts",
+    from: '} from "./ibkr-market-data-client";\n',
+    to: '} from "./ibkr-market-data-client";\nimport type { IbkrBindingStore } from "../../repositories/provider-binding-repository";\n',
+  },
+  {
+    path: "src/infrastructure/market-data/ibkr/ibkr-provider.ts",
+    from: 'export interface IbkrProviderOptions {\n  readonly client: Pick<IbkrMarketDataClient, "searchContracts" | "getSnapshots" | "getHistory">;\n}',
+    to: 'export interface IbkrProviderOptions {\n  readonly client: Pick<IbkrMarketDataClient, "searchContracts" | "getSnapshots" | "getHistory">;\n  readonly bindings?: IbkrBindingStore;\n}',
+  },
+  {
+    path: "src/infrastructure/market-data/ibkr/ibkr-provider.ts",
+    from: '    const cacheKey = asset.providerSymbol.trim().toUpperCase();\n    const existing = this.resolved.get(cacheKey);',
+    to: '    const cacheKey = asset.providerSymbol.trim().toUpperCase();\n    const stored = this.options.bindings?.findResolvedByCanonicalSymbol(cacheKey);\n    if (stored?.providerExternalId !== null && stored?.providerExternalId !== undefined && CONID_PATTERN.test(stored.providerExternalId)) {\n      const identity = requestIdentity(asset);\n      return {\n        conid: stored.providerExternalId,\n        symbol: identity.searchSymbol,\n        name: identity.displaySymbol,\n        securityType: identity.securityType,\n        currency: stored.currency,\n        exchange: stored.exchangeCode,\n        exchangeTimezone: identity.exchangeTimezone,\n        assetType: identity.assetType,\n        displaySymbol: identity.displaySymbol,\n      };\n    }\n    const existing = this.resolved.get(cacheKey);',
+  },
+  {
+    path: "src/infrastructure/market-data/ibkr/ibkr-provider.ts",
+    from: '      return candidates[0]!;\n    } catch (error) {',
+    to: '      const resolved = candidates[0]!;\n      this.options.bindings?.saveResolvedByCanonicalSymbol(asset.providerSymbol, {\n        provider: "IBKR",\n        providerSymbol: asset.providerSymbol,\n        providerExternalId: resolved.conid,\n        exchangeCode: resolved.exchange,\n        currency: resolved.currency,\n        identityConfidence: "CONFIRMED",\n        validatedAt: context.attemptedAt,\n      });\n      return resolved;\n    } catch (error) {',
+  },
+  {
     path: "src/infrastructure/db/schema.ts",
     from: 'export const marketProviders = ["YAHOO", "FIXTURE"] as const;',
     to: 'export const assetProviders = ["YAHOO", "FIXTURE"] as const;\nexport const marketProviders = ["YAHOO", "IBKR", "FIXTURE"] as const;\nexport const providerBindingStatuses = ["RESOLVED", "AMBIGUOUS", "FAILED", "DISABLED"] as const;\nexport const providerIdentityConfidences = ["CONFIRMED", "PARTIAL"] as const;',
@@ -65,6 +85,21 @@ const replacements = [
     path: "src/infrastructure/ai/sqlite-ai-context-reader.ts",
     from: '  readonly provider: "YAHOO" | "FIXTURE";',
     to: "  readonly provider: ProviderName;",
+  },
+  {
+    path: "src/infrastructure/composition-root.ts",
+    from: 'import { PlanningRepository } from "./repositories/planning-repository";\n',
+    to: 'import { PlanningRepository } from "./repositories/planning-repository";\nimport { ProviderBindingRepository } from "./repositories/provider-binding-repository";\n',
+  },
+  {
+    path: "src/infrastructure/composition-root.ts",
+    from: '  const gatewayClient = new IbkrGatewayClient(config.ibkr);\n  const yahooProvider = new YahooMarketDataProvider();',
+    to: '  const gatewayClient = new IbkrGatewayClient(config.ibkr);\n  const providerBindings = new ProviderBindingRepository(database);\n  const yahooProvider = new YahooMarketDataProvider();',
+  },
+  {
+    path: "src/infrastructure/composition-root.ts",
+    from: '  const ibkrProvider = new IbkrMarketDataProvider({\n    client: new IbkrMarketDataClient(config.ibkr),\n  });',
+    to: '  const ibkrProvider = new IbkrMarketDataProvider({\n    client: new IbkrMarketDataClient(config.ibkr),\n    bindings: providerBindings,\n  });',
   },
 ];
 
