@@ -1,6 +1,6 @@
 # IBKR Hybrid CI — FAIL
 
-- Commit tested: `3b0da76f80a06c2a63b945b55a86411d4a137cca`
+- Commit tested: `22a451daa72f101aae34159ca04f94f41ca3248f`
 - Last stage: `apply IBKR source fixes`
 - Node: `v24.18.0`
 
@@ -10,7 +10,7 @@ npm warn deprecated @esbuild-kit/core-utils@3.3.2: Merged into tsx: https://tsx.
 npm warn deprecated prebuild-install@7.1.3: No longer maintained. Please contact the author of the relevant native addon; alternatives are available.
 npm warn deprecated tsconfck@3.1.6: unmaintained
 
-added 727 packages, and audited 728 packages in 17s
+added 727 packages, and audited 728 packages in 20s
 
 6 moderate severity vulnerabilities
 
@@ -18,12 +18,12 @@ To address all issues (including breaking changes), run:
   npm audit fix --force
 
 Run `npm audit` for details.
-file:///home/runner/work/RazTrader-Desk/RazTrader-Desk/scripts/ci-apply-ibkr-source-fixes.mjs:71
+file:///home/runner/work/RazTrader-Desk/RazTrader-Desk/scripts/ci-apply-ibkr-source-fixes.mjs:106
 const bindingTable = `export const assetProviderBindings = sqliteTable(
                      ^
 
 ReferenceError: bounded is not defined
-    at file:///home/runner/work/RazTrader-Desk/RazTrader-Desk/scripts/ci-apply-ibkr-source-fixes.mjs:71:22
+    at file:///home/runner/work/RazTrader-Desk/RazTrader-Desk/scripts/ci-apply-ibkr-source-fixes.mjs:106:22
     at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
     at async node:internal/modules/esm/loader:643:26
     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
