@@ -324,6 +324,7 @@ tests/integration/repositories/import.test.ts
 tests/integration/repositories/ledger.test.ts
 tests/integration/repositories/watchlist.test.ts
 tests/live/.gitkeep
+tests/live/ibkr-provider.live.test.ts
 tests/live/yahoo-provider.live.test.ts
 tests/setup/component.ts
 tests/setup/vitest.ts
