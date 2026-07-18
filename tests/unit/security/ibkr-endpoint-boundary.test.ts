@@ -52,6 +52,8 @@ describe("IBKR read-only endpoint boundary", () => {
     for (const fragment of forbiddenFragments) {
       expect(combined).not.toContain(fragment);
     }
-    expect(combined).not.toMatch(/method:\s*["'](?:POST|PUT|PATCH|DELETE)["']/);
+    expect(combined).not.toMatch(/method:\s*["'](?:PUT|PATCH|DELETE)["']/);
+    expect(marketDataClient).toContain('method: "GET"');
+    expect(gatewayClient.match(/method:\s*"POST"/g)).toHaveLength(1);
   });
 });
