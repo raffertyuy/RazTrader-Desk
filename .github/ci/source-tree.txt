@@ -279,6 +279,7 @@ tests/e2e/.gitkeep
 tests/e2e/asset-detail.spec.ts
 tests/e2e/backup-restore.spec.ts
 tests/e2e/bulk-import.spec.ts
+tests/e2e/ibkr-diagnostics.spec.ts
 tests/e2e/multi-currency-portfolio.spec.ts
 tests/e2e/portfolio-ledger.spec.ts
 tests/e2e/provider-outage.spec.ts
