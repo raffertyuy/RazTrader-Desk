@@ -7,6 +7,12 @@ async function update(path, transform) {
   if (next !== source) await writeFile(path, next);
 }
 
+execFileSync(
+  "git",
+  ["fetch", "--no-tags", "--depth=1", "origin", "main:refs/remotes/origin/main"],
+  { stdio: "ignore" },
+);
+
 const canonicalBackupSchema = execFileSync(
   "git",
   ["show", "origin/main:src/domain/backup/backup-schema.ts"],
