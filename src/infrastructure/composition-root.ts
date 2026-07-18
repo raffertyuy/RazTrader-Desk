@@ -55,7 +55,10 @@ import { MarketCacheRepository } from "./cache/market-cache-repository";
 import { getProcessDatabaseClient, type DatabaseClient } from "./db/client";
 import { OnlineSafetyBackup } from "./db/online-backup";
 import { FixtureMarketDataProvider } from "./market-data/fixtures/fixture-provider";
+import { HybridMarketDataProvider } from "./market-data/ibkr/hybrid-provider";
 import { IbkrGatewayClient } from "./market-data/ibkr/ibkr-gateway-client";
+import { IbkrMarketDataClient } from "./market-data/ibkr/ibkr-market-data-client";
+import { IbkrMarketDataProvider } from "./market-data/ibkr/ibkr-provider";
 import { OfflineMarketDataProvider } from "./market-data/offline-provider";
 import { SqliteQuoteReader } from "./market-data/sqlite-quote-reader";
 import { YahooMarketDataProvider } from "./market-data/yahoo/yahoo-provider";
@@ -103,7 +106,14 @@ if (typeof window !== "undefined") {
   throw new Error("The application composition root is server-only.");
 }
 
-function selectProvider(config: RuntimeConfig): MarketDataProvider {
+function selectProvider(
+  config: RuntimeConfig,
+  providers: {
+    readonly yahoo: YahooMarketDataProvider;
+    readonly ibkr: IbkrMarketDataProvider;
+    readonly hybrid: HybridMarketDataProvider;
+  },
+): MarketDataProvider {
   switch (config.marketDataMode) {
     case "fixture":
       return new FixtureMarketDataProvider(recordedFixtureDataset, {
@@ -112,17 +122,31 @@ function selectProvider(config: RuntimeConfig): MarketDataProvider {
     case "offline":
       return new OfflineMarketDataProvider();
     case "ibkr":
-      return new OfflineMarketDataProvider();
+      return providers.ibkr;
     case "hybrid":
+      return providers.hybrid;
     case "yahoo":
-      return new YahooMarketDataProvider();
+      return providers.yahoo;
   }
 }
 
 function createCompositionRoot(): CompositionRoot {
   const config = loadConfig();
   const database = getProcessDatabaseClient({ databaseUrl: config.databaseUrl });
-  const provider = selectProvider(config);
+  const gatewayClient = new IbkrGatewayClient(config.ibkr);
+  const yahooProvider = new YahooMarketDataProvider();
+  const ibkrProvider = new IbkrMarketDataProvider({
+    client: new IbkrMarketDataClient(config.ibkr),
+  });
+  const hybridProvider = new HybridMarketDataProvider({
+    ibkr: ibkrProvider,
+    yahoo: yahooProvider,
+  });
+  const provider = selectProvider(config, {
+    yahoo: yahooProvider,
+    ibkr: ibkrProvider,
+    hybrid: hybridProvider,
+  });
   const marketCache = new MarketCacheRepository(database);
   const assets = new AssetRepository(database);
   const watchlist = new WatchlistRepository(database);
@@ -193,7 +217,7 @@ function createCompositionRoot(): CompositionRoot {
     }),
   });
   const ibkrDiagnosticsService = new IbkrDiagnosticsService({
-    client: new IbkrGatewayClient(config.ibkr),
+    client: gatewayClient,
     marketDataMode: config.marketDataMode,
   });
 
