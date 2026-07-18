@@ -37,6 +37,7 @@ import {
 import type { IbkrBindingStore } from "../../repositories/provider-binding-repository";
 import type { IbkrBindingStore } from "../../repositories/provider-binding-repository";
 import type { IbkrBindingStore } from "../../repositories/provider-binding-repository";
+import type { IbkrBindingStore } from "../../repositories/provider-binding-repository";
 
 if (typeof window !== "undefined") {
   throw new Error("IBKR market data is server-only and cannot be imported by client code.");
