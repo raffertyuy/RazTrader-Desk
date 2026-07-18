@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 
 async function update(path, transform) {
@@ -5,6 +6,45 @@ async function update(path, transform) {
   const next = transform(source);
   if (next !== source) await writeFile(path, next);
 }
+
+const canonicalBackupSchema = execFileSync(
+  "git",
+  ["show", "origin/main:src/domain/backup/backup-schema.ts"],
+  { encoding: "utf8" },
+).replace('provider: z.literal("YAHOO")', 'provider: z.enum(["YAHOO", "IBKR", "FIXTURE"])');
+await writeFile("src/domain/backup/backup-schema.ts", canonicalBackupSchema);
+
+await update("specs/001-investor-watchlist-ledger/contracts/backup-v1.schema.json", (source) =>
+  source.replace(
+    '"provider": { "const": "YAHOO" }',
+    '"provider": { "enum": ["YAHOO", "IBKR", "FIXTURE"] }',
+  ),
+);
+
+await update("src/lib/client/contracts/market-data.ts", (source) => {
+  let next = source
+    .replace(
+      'export type MarketDataProvider = "YAHOO" | "FIXTURE";',
+      'export type MarketDataProvider = "YAHOO" | "IBKR" | "FIXTURE";',
+    )
+    .replace(
+      '  | "RATE_LIMITED"',
+      '  | "AUTHENTICATION_REQUIRED"\n  | "ENTITLEMENT_REQUIRED"\n  | "AMBIGUOUS_CONTRACT"\n  | "MAINTENANCE"\n  | "RATE_LIMITED"',
+    );
+  if (!next.includes("export interface ProviderFallbackDto")) {
+    next = next.replace(
+      "export interface CacheMetadataDto {",
+      'export interface ProviderFallbackDto {\n  readonly attemptedProvider: MarketDataProvider;\n  readonly reasonCode: string;\n}\n\nexport interface CacheMetadataDto {',
+    );
+  }
+  if (!next.includes("readonly fallback?: ProviderFallbackDto | null;")) {
+    next = next.replace(
+      "  readonly lastError: ProviderIssueDto | null;\n}",
+      "  readonly lastError: ProviderIssueDto | null;\n  readonly fallback?: ProviderFallbackDto | null;\n}",
+    );
+  }
+  return next;
+});
 
 await update("src/infrastructure/market-data/ibkr/ibkr-provider.ts", (source) => {
   const bindingImport =
@@ -121,7 +161,7 @@ await update("src/infrastructure/db/schema.ts", (source) => {
       'export const marketProviders = ["YAHOO", "IBKR", "FIXTURE"] as const;\nexport const providerBindingStatuses = ["RESOLVED", "AMBIGUOUS", "FAILED", "DISABLED"] as const;\nexport const providerIdentityConfidences = ["CONFIRMED", "PARTIAL"] as const;\n',
     );
   }
-  if (!next.includes("export const assetProviderBindings = sqliteTable(")) {
+  if (!next.includes('export const assetProviderBindings = sqliteTable(')) {
     next = next.replace(
       "export const importBatches = sqliteTable(",
       `${bindingTable}export const importBatches = sqliteTable(`,
