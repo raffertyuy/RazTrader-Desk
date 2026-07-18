@@ -14,6 +14,53 @@ describe("runtime configuration", () => {
     expect(config.dataDirectory).toBe(resolve(cwd, ".data"));
     expect(config.databasePath).toBe(resolve(cwd, ".data", "raz-trader.sqlite"));
     expect(config.fixtureData).toBe(false);
+    expect(config.ibkr).toMatchObject({
+      enabled: false,
+      baseUrl: "https://127.0.0.1:5000/v1/api",
+      loginUrl: "https://127.0.0.1:5000/",
+      origin: "https://127.0.0.1:5000",
+      tlsMode: "local-self-signed",
+    });
+  });
+
+  it("supports hybrid and strict IBKR modes without changing the Yahoo default", () => {
+    expect(loadConfig({ RAZ_MARKET_DATA_MODE: "hybrid" })).toMatchObject({
+      marketDataMode: "hybrid",
+      providerLabel: expect.stringMatching(/IBKR preferred/i),
+      ibkr: { enabled: true },
+    });
+    expect(loadConfig({ RAZ_MARKET_DATA_MODE: "ibkr" })).toMatchObject({
+      marketDataMode: "ibkr",
+      providerLabel: expect.stringMatching(/strict read-only/i),
+      ibkr: { enabled: true },
+    });
+  });
+
+  it("accepts only fixed HTTPS loopback gateway origins", () => {
+    expect(
+      loadConfig({
+        RAZ_MARKET_DATA_MODE: "hybrid",
+        RAZ_IBKR_BASE_URL: "https://localhost:5443/v1/api/",
+        RAZ_IBKR_TLS_MODE: "strict",
+      }).ibkr,
+    ).toEqual({
+      enabled: true,
+      baseUrl: "https://localhost:5443/v1/api",
+      loginUrl: "https://localhost:5443/",
+      origin: "https://localhost:5443",
+      tlsMode: "strict",
+    });
+
+    for (const value of [
+      "http://127.0.0.1:5000/v1/api",
+      "https://192.168.1.20:5000/v1/api",
+      "https://gateway.example/v1/api",
+      "https://user:pass@localhost:5000/v1/api",
+      "https://localhost:5000/other",
+      "https://localhost:5000/v1/api?token=secret",
+    ]) {
+      expect(() => loadConfig({ RAZ_IBKR_BASE_URL: value })).toThrow(ConfigError);
+    }
   });
 
   it("rejects unknown provider modes", () => {
@@ -51,7 +98,8 @@ describe("runtime configuration", () => {
       {
         RAZ_DATA_DIR: "C:/private/portfolio",
         DATABASE_URL: "file:C:/private/portfolio/secret.sqlite",
-        RAZ_MARKET_DATA_MODE: "offline",
+        RAZ_MARKET_DATA_MODE: "hybrid",
+        RAZ_IBKR_BASE_URL: "https://localhost:5000/v1/api",
         SECRET_TOKEN: "do-not-print",
       },
       "C:/project",
@@ -61,6 +109,8 @@ describe("runtime configuration", () => {
     expect(encoded).not.toContain("private");
     expect(encoded).not.toContain("secret.sqlite");
     expect(encoded).not.toContain("do-not-print");
-    expect(encoded).toContain("offline");
+    expect(encoded).toContain("hybrid");
+    expect(encoded).toContain("https://localhost:5000");
+    expect(encoded).not.toContain("/v1/api");
   });
 });
