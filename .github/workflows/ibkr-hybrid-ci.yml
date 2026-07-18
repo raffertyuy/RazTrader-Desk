@@ -15,14 +15,14 @@ jobs:
   verify:
     if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Run deterministic verification
+      - name: Run full remote verification
         id: verification
         shell: bash
         run: |
@@ -80,9 +80,29 @@ jobs:
             npm run verify >>ci-output.log 2>&1
             status=$?
           fi
+          if [ "$status" -eq 0 ]; then
+            stage="npm run test:e2e:install"
+            npm run test:e2e:install >>ci-output.log 2>&1
+            status=$?
+          fi
+          if [ "$status" -eq 0 ]; then
+            stage="npm run test:runtime"
+            npm run test:runtime >>ci-output.log 2>&1
+            status=$?
+          fi
+          if [ "$status" -eq 0 ]; then
+            stage="npm run test:e2e"
+            npm run test:e2e >>ci-output.log 2>&1
+            status=$?
+          fi
+          if [ "$status" -eq 0 ]; then
+            stage="npm audit --audit-level=high"
+            npm audit --audit-level=high >>ci-output.log 2>&1
+            status=$?
+          fi
           echo "status=$status" >>"$GITHUB_OUTPUT"
           echo "stage=$stage" >>"$GITHUB_OUTPUT"
-          tail -n 240 ci-output.log >ci-output-tail.log
+          tail -n 300 ci-output.log >ci-output-tail.log
           exit 0
       - name: Persist verification report
         if: always()
