@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   issues: write
   pull-requests: write
 
@@ -31,6 +31,11 @@ jobs:
           npm ci >ci-output.log 2>&1
           status=$?
           if [ "$status" -eq 0 ]; then
+            stage="npm run format"
+            npm run format >>ci-output.log 2>&1
+            status=$?
+          fi
+          if [ "$status" -eq 0 ]; then
             stage="npm run db:check"
             npm run db:check >>ci-output.log 2>&1
             status=$?
@@ -44,6 +49,18 @@ jobs:
           echo "stage=$stage" >>"$GITHUB_OUTPUT"
           tail -n 240 ci-output.log >ci-output-tail.log
           exit 0
+      - name: Commit deterministic formatting
+        if: always()
+        shell: bash
+        run: |
+          if git diff --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          git commit -m "Format IBKR hybrid changes [ci-format]"
+          git push
       - name: Report verification to draft PR
         if: always()
         env:
@@ -60,9 +77,10 @@ jobs:
           {
             echo "### Remote verification: $result"
             echo
-            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Commit tested: \`${GITHUB_SHA}\`"
             echo "- Last stage: \`${RESULT_STAGE}\`"
             echo "- Node: \`$(node --version)\`"
+            echo "- Formatting: committed automatically when needed"
             echo
             echo "<details><summary>Command output tail</summary>"
             echo
