@@ -14,6 +14,7 @@ describe("runtime configuration", () => {
     expect(config.dataDirectory).toBe(resolve(cwd, ".data"));
     expect(config.databasePath).toBe(resolve(cwd, ".data", "raz-trader.sqlite"));
     expect(config.fixtureData).toBe(false);
+    expect(config.lanMode).toBe(false);
     expect(config.ibkr).toMatchObject({
       enabled: false,
       baseUrl: "https://127.0.0.1:5000/v1/api",
@@ -33,6 +34,22 @@ describe("runtime configuration", () => {
       marketDataMode: "ibkr",
       providerLabel: expect.stringMatching(/strict read-only/i),
       ibkr: { enabled: true },
+    });
+  });
+
+  it("disables IBKR reads in unauthenticated LAN mode", () => {
+    const hybridLan = loadConfig({
+      RAZ_MARKET_DATA_MODE: "hybrid",
+      RAZ_LAN_MODE: "true",
+    });
+    expect(hybridLan).toMatchObject({
+      marketDataMode: "hybrid",
+      lanMode: true,
+      ibkr: { enabled: false },
+    });
+    expect(publicConfigDiagnostics(hybridLan)).toMatchObject({
+      lanMode: true,
+      ibkr: { enabled: false },
     });
   });
 
