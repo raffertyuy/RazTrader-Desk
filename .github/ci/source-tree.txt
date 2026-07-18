@@ -308,6 +308,7 @@ tests/integration/cache/market-cache-repository.test.ts
 tests/integration/db/database-repository.test.ts
 tests/integration/db/idempotency-repository.test.ts
 tests/integration/db/migrations.test.ts
+tests/integration/db/provider-binding-repository.test.ts
 tests/integration/db/schema-constraints.test.ts
 tests/integration/db/test-database.ts
 tests/integration/imports/import-modes.test.ts
