@@ -256,6 +256,7 @@ src/lib/api/errors.ts
 src/lib/api/responses.ts
 src/lib/client/api.ts
 src/lib/client/contracts/backups.ts
+src/lib/client/contracts/ibkr.ts
 src/lib/client/contracts/imports.ts
 src/lib/client/contracts/market-data.ts
 src/lib/client/contracts/planning.ts
