@@ -16,8 +16,10 @@ docs/testing.md
 drizzle/.gitkeep
 drizzle/0000_initial.sql
 drizzle/0001_operational_idempotency.sql
+drizzle/0002_ibkr_provider_bindings.sql
 drizzle/meta/0000_snapshot.json
 drizzle/meta/0001_snapshot.json
+drizzle/meta/0002_snapshot.json
 drizzle/meta/_journal.json
 specs/006-ibkr-yahoo-hybrid/checklists/requirements.md
 specs/006-ibkr-yahoo-hybrid/data-model.md
