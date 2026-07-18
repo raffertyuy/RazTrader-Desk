@@ -34,6 +34,7 @@ import {
   type IbkrMarketDataClient,
   type IbkrSecurityType,
 } from "./ibkr-market-data-client";
+import type { IbkrBindingStore } from "../../repositories/provider-binding-repository";
 
 if (typeof window !== "undefined") {
   throw new Error("IBKR market data is server-only and cannot be imported by client code.");
@@ -548,6 +549,7 @@ function normalizeHistory(
 
 export interface IbkrProviderOptions {
   readonly client: Pick<IbkrMarketDataClient, "searchContracts" | "getSnapshots" | "getHistory">;
+  readonly bindings?: IbkrBindingStore;
 }
 
 export class IbkrMarketDataProvider implements MarketDataProvider {
@@ -581,6 +583,21 @@ export class IbkrMarketDataProvider implements MarketDataProvider {
       };
     }
     const cacheKey = asset.providerSymbol.trim().toUpperCase();
+    const stored = this.options.bindings?.findResolvedByCanonicalSymbol(cacheKey);
+    if (stored?.providerExternalId !== null && stored?.providerExternalId !== undefined && CONID_PATTERN.test(stored.providerExternalId)) {
+      const identity = requestIdentity(asset);
+      return {
+        conid: stored.providerExternalId,
+        symbol: identity.searchSymbol,
+        name: identity.displaySymbol,
+        securityType: identity.securityType,
+        currency: stored.currency,
+        exchange: stored.exchangeCode,
+        exchangeTimezone: identity.exchangeTimezone,
+        assetType: identity.assetType,
+        displaySymbol: identity.displaySymbol,
+      };
+    }
     const existing = this.resolved.get(cacheKey);
     if (existing !== undefined) return existing;
     const resolution = this.resolveUncached(asset, context);
@@ -621,7 +638,17 @@ export class IbkrMarketDataProvider implements MarketDataProvider {
           ),
         );
       }
-      return candidates[0]!;
+      const resolved = candidates[0]!;
+      this.options.bindings?.saveResolvedByCanonicalSymbol(asset.providerSymbol, {
+        provider: "IBKR",
+        providerSymbol: asset.providerSymbol,
+        providerExternalId: resolved.conid,
+        exchangeCode: resolved.exchange,
+        currency: resolved.currency,
+        identityConfidence: "CONFIRMED",
+        validatedAt: context.attemptedAt,
+      });
+      return resolved;
     } catch (error) {
       throw new MarketDataProviderError(classifyFailure(error, context));
     }
