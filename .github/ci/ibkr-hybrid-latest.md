@@ -1,6 +1,6 @@
 # IBKR Hybrid CI — FAIL
 
-- Commit tested: `2c3ed8216cab1b5d09d7f31460c92223b6bf95a7`
+- Commit tested: `3b0da76f80a06c2a63b945b55a86411d4a137cca`
 - Last stage: `apply IBKR source fixes`
 - Node: `v24.18.0`
 
@@ -10,7 +10,7 @@ npm warn deprecated @esbuild-kit/core-utils@3.3.2: Merged into tsx: https://tsx.
 npm warn deprecated prebuild-install@7.1.3: No longer maintained. Please contact the author of the relevant native addon; alternatives are available.
 npm warn deprecated tsconfck@3.1.6: unmaintained
 
-added 727 packages, and audited 728 packages in 21s
+added 727 packages, and audited 728 packages in 17s
 
 6 moderate severity vulnerabilities
 
