@@ -35,6 +35,36 @@ jobs:
             node scripts/ci-apply-ibkr-source-fixes.mjs >>ci-output.log 2>&1
             status=$?
           fi
+          if [ "$status" -eq 0 ] && [ ! -f drizzle/0002_ibkr_provider_bindings.sql ]; then
+            stage="generate IBKR provider binding migration"
+            npm run db:generate -- --name ibkr_provider_bindings >>ci-output.log 2>&1
+            status=$?
+            if [ "$status" -eq 0 ]; then
+              migration_file="$(find drizzle -maxdepth 1 -name '0002_*.sql' -print -quit)"
+              if [ -z "$migration_file" ]; then
+                echo "Generated migration file was not found." >>ci-output.log
+                status=1
+              else
+                cat >>"$migration_file" <<'SQL'
+          --> statement-breakpoint
+          INSERT OR IGNORE INTO `asset_provider_bindings` (
+            `id`, `asset_id`, `provider`, `provider_symbol`, `provider_external_id`,
+            `exchange_code`, `currency`, `status`, `identity_confidence`,
+            `last_validated_at_ms`, `last_failure_code`, `created_at_ms`, `updated_at_ms`
+          )
+          SELECT
+            lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' ||
+              substr(lower(hex(randomblob(2))), 2) || '-' ||
+              substr('89ab', abs(random()) % 4 + 1, 1) ||
+              substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))),
+            `id`, `provider`, `provider_symbol`, `provider_id`, `exchange_code`,
+            `native_currency`, 'RESOLVED', 'CONFIRMED', `updated_at_ms`, NULL,
+            `created_at_ms`, `updated_at_ms`
+          FROM `assets`;
+          SQL
+              fi
+            fi
+          fi
           if [ "$status" -eq 0 ]; then
             stage="npm run format"
             npm run format >>ci-output.log 2>&1
