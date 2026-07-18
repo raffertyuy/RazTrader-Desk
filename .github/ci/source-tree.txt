@@ -48,6 +48,7 @@ src/app/api/v1/backups/handlers.ts
 src/app/api/v1/backups/restore/confirm/route.ts
 src/app/api/v1/backups/restore/preview/route.ts
 src/app/api/v1/health/route.ts
+src/app/api/v1/ibkr/status/handler.ts
 src/app/api/v1/ibkr/status/route.ts
 src/app/api/v1/imports/positions/confirm/handler.ts
 src/app/api/v1/imports/positions/confirm/route.ts
