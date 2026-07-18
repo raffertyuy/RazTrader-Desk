@@ -4,16 +4,16 @@ on:
   push:
     branches:
       - 006-ibkr-yahoo-hybrid
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
   contents: read
+  issues: write
+  pull-requests: write
 
 jobs:
   verify:
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -22,16 +22,56 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
-      - run: npm run db:check
-      - run: npm run verify
-      - name: Archive source for remote debugging
+      - name: Run deterministic verification
+        id: verification
+        shell: bash
+        run: |
+          set +e
+          stage="npm ci"
+          npm ci >ci-output.log 2>&1
+          status=$?
+          if [ "$status" -eq 0 ]; then
+            stage="npm run db:check"
+            npm run db:check >>ci-output.log 2>&1
+            status=$?
+          fi
+          if [ "$status" -eq 0 ]; then
+            stage="npm run verify"
+            npm run verify >>ci-output.log 2>&1
+            status=$?
+          fi
+          echo "status=$status" >>"$GITHUB_OUTPUT"
+          echo "stage=$stage" >>"$GITHUB_OUTPUT"
+          tail -n 240 ci-output.log >ci-output-tail.log
+          exit 0
+      - name: Report verification to draft PR
         if: always()
-        run: tar --exclude=.git --exclude=node_modules --exclude=.next --exclude=.data -czf raztrader-source.tgz .
-      - name: Upload source artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: raztrader-source-${{ github.sha }}
-          path: raztrader-source.tgz
-          retention-days: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT_STATUS: ${{ steps.verification.outputs.status }}
+          RESULT_STAGE: ${{ steps.verification.outputs.stage }}
+        shell: bash
+        run: |
+          if [ "$RESULT_STATUS" = "0" ]; then
+            result="PASS"
+          else
+            result="FAIL"
+          fi
+          {
+            echo "### Remote verification: $result"
+            echo
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Last stage: \`${RESULT_STAGE}\`"
+            echo "- Node: \`$(node --version)\`"
+            echo
+            echo "<details><summary>Command output tail</summary>"
+            echo
+            echo '```text'
+            cat ci-output-tail.log
+            echo '```'
+            echo "</details>"
+          } >ci-comment.md
+          gh pr comment 2 --repo "$GITHUB_REPOSITORY" --body-file ci-comment.md
+      - name: Enforce result
+        if: steps.verification.outputs.status != '0'
+        run: exit 1
