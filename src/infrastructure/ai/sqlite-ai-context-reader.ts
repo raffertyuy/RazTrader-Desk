@@ -7,7 +7,7 @@ import type {
 import type { Clock } from "@/application/ports/system";
 import { systemClock } from "@/application/ports/system";
 import { decimal, toDecimalString } from "@/domain/shared/decimal";
-import type { ProviderNewsItem } from "@/domain/market-data/types";
+import type { ProviderName, ProviderNewsItem } from "@/domain/market-data/types";
 
 import type { DatabaseClient } from "../db/client";
 import type { SqliteQuoteReader } from "../market-data/sqlite-quote-reader";
@@ -27,7 +27,7 @@ export interface SqliteAiContextReaderDependencies {
 }
 
 interface NewsCacheRow {
-  readonly provider: "YAHOO" | "FIXTURE";
+  readonly provider: ProviderName;
   readonly payload_json: string;
   readonly source_at_ms: number | null;
   readonly fetched_at_ms: number | null;
