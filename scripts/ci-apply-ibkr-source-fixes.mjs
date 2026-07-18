@@ -138,7 +138,7 @@ const bindingTable = `export const assetProviderBindings = sqliteTable(
     check("asset_provider_bindings_provider_check", oneOf(table.provider, marketProviders)),
     check(
       "asset_provider_bindings_symbol_check",
-      sql\`${bounded(table.providerSymbol, 32, false)}
+      sql\`\${bounded(table.providerSymbol, 32, false)}
         AND \${table.providerSymbol} = upper(\${table.providerSymbol})
         AND \${table.providerSymbol} NOT GLOB '*[^A-Z0-9.^=_ -]*'\`,
     ),
