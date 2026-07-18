@@ -87,10 +87,7 @@ export interface IbkrBindingStore {
   ): ProviderBindingRecord | null;
 }
 
-export class ProviderBindingRepository
-  extends DatabaseRepository
-  implements IbkrBindingStore
-{
+export class ProviderBindingRepository extends DatabaseRepository implements IbkrBindingStore {
   public constructor(
     client: DatabaseClient,
     private readonly options: {
@@ -148,7 +145,12 @@ export class ProviderBindingRepository
 
     const nowMs = this.now().getTime();
     const validatedAtMs = Date.parse(binding.validatedAt);
-    if (!Number.isSafeInteger(nowMs) || nowMs < 0 || !Number.isSafeInteger(validatedAtMs) || validatedAtMs < 0) {
+    if (
+      !Number.isSafeInteger(nowMs) ||
+      nowMs < 0 ||
+      !Number.isSafeInteger(validatedAtMs) ||
+      validatedAtMs < 0
+    ) {
       throw new TypeError("Provider binding timestamps must be valid non-negative instants.");
     }
 

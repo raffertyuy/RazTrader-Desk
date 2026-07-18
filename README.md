@@ -104,13 +104,13 @@ RAZ_IBKR_BASE_URL=https://127.0.0.1:5000/v1/api
 RAZ_IBKR_TLS_MODE=local-self-signed
 ```
 
-| Setting                | Meaning                                                                |
-| ---------------------- | ---------------------------------------------------------------------- |
-| `RAZ_DATA_DIR`         | Ignored directory for private runtime artifacts.                       |
-| `DATABASE_URL`         | Local `file:` SQLite URL. Keep it under the private data directory.    |
-| `RAZ_MARKET_DATA_MODE` | `yahoo` (default), `hybrid`, strict `ibkr`, or `offline`. |
-| `RAZ_IBKR_BASE_URL` | Exact HTTPS loopback Client Portal Gateway API root ending in `/v1/api`. |
-| `RAZ_IBKR_TLS_MODE` | `local-self-signed` for the gateway default or `strict` for a trusted local certificate. |
+| Setting                | Meaning                                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------------------- |
+| `RAZ_DATA_DIR`         | Ignored directory for private runtime artifacts.                                         |
+| `DATABASE_URL`         | Local `file:` SQLite URL. Keep it under the private data directory.                      |
+| `RAZ_MARKET_DATA_MODE` | `yahoo` (default), `hybrid`, strict `ibkr`, or `offline`.                                |
+| `RAZ_IBKR_BASE_URL`    | Exact HTTPS loopback Client Portal Gateway API root ending in `/v1/api`.                 |
+| `RAZ_IBKR_TLS_MODE`    | `local-self-signed` for the gateway default or `strict` for a trusted local certificate. |
 
 `fixture` is test-only. It is rejected unless `RAZ_ENABLE_TEST_FIXTURES=true`, and test data
 is visibly identified as synthetic. Do not enable fixture mode for a real portfolio.

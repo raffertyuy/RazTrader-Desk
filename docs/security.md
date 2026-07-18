@@ -306,3 +306,16 @@ historical evidence:
 The original SC-016 checklist and its PWA-specific evidence remain intact in the historical `001`
 verification. Hosted blockers and local/LAN residual risks remain explicit rather than being
 treated as defects in this local single-user scope.
+
+## Optional IBKR gateway boundary
+
+Hybrid and strict IBKR modes call only the official Client Portal Gateway on an exact HTTPS
+loopback origin. The adapter exports typed read-only operations rather than an arbitrary request
+passthrough, rejects redirects, bounds responses and timeouts, and scopes local self-signed TLS
+handling to the IBKR client. It never uses process-wide TLS weakening.
+
+RazTrader never asks for or stores the IBKR username, password, two-factor code, cookies, session
+identifier, raw account identifier, or raw upstream response body. The application implements no
+order placement, preview, reply, modification, cancellation, or automated-trading endpoint. IBKR
+reads remain disabled in unauthenticated LAN mode. Normal tests use deterministic fixtures; live
+paper-account validation is a separate local operator action.

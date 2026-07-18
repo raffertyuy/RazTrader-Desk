@@ -25,7 +25,11 @@ await update("src/infrastructure/market-data/ibkr/ibkr-market-data-client.ts", (
 
 await update("src/infrastructure/composition-root.ts", (source) => {
   let next = source;
-  if (!next.includes('import { ProviderBindingRepository } from "./repositories/provider-binding-repository";')) {
+  if (
+    !next.includes(
+      'import { ProviderBindingRepository } from "./repositories/provider-binding-repository";',
+    )
+  ) {
     next = next.replace(
       'import { PlanningRepository } from "./repositories/planning-repository";\n',
       'import { PlanningRepository } from "./repositories/planning-repository";\nimport { ProviderBindingRepository } from "./repositories/provider-binding-repository";\n',
@@ -117,8 +121,11 @@ await update("src/infrastructure/db/schema.ts", (source) => {
       'export const marketProviders = ["YAHOO", "IBKR", "FIXTURE"] as const;\nexport const providerBindingStatuses = ["RESOLVED", "AMBIGUOUS", "FAILED", "DISABLED"] as const;\nexport const providerIdentityConfidences = ["CONFIRMED", "PARTIAL"] as const;\n',
     );
   }
-  if (!next.includes('export const assetProviderBindings = sqliteTable(')) {
-    next = next.replace("export const importBatches = sqliteTable(", `${bindingTable}export const importBatches = sqliteTable(`);
+  if (!next.includes("export const assetProviderBindings = sqliteTable(")) {
+    next = next.replace(
+      "export const importBatches = sqliteTable(",
+      `${bindingTable}export const importBatches = sqliteTable(`,
+    );
   }
   return next;
 });

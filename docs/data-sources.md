@@ -21,8 +21,8 @@ provider URL, and Cache Storage is not a market-data source.
 | `RAZ_MARKET_DATA_MODE` | Provider behavior                                                                            | Intended use                                                   |
 | ---------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | `yahoo`                | Makes bounded server-side Yahoo requests and persists normalized successes/failures          | Normal local use                                               |
-| `hybrid`               | Yahoo research/search plus IBKR-preferred quote, FX, and <=1-year chart requests              | Optional local Client Portal Gateway use                       |
-| `ibkr`                 | Strict read-only IBKR market data for supported capabilities                                  | Diagnostics and broker-aligned data without Yahoo fallback     |
+| `hybrid`               | Yahoo research/search plus IBKR-preferred quote, FX, and <=1-year chart requests             | Optional local Client Portal Gateway use                       |
+| `ibkr`                 | Strict read-only IBKR market data for supported capabilities                                 | Diagnostics and broker-aligned data without Yahoo fallback     |
 | `offline`              | Makes no upstream request; cache misses are unavailable and prior successes can remain stale | Deliberate server-reachable provider-degradation testing/use   |
 | `fixture`              | Reads deterministic reviewed test data                                                       | Automated tests only; requires `RAZ_ENABLE_TEST_FIXTURES=true` |
 

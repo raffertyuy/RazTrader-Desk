@@ -32,8 +32,7 @@ Pure domain rules       infrastructure adapters
 | UI             | `src/app/(workspace)/`, `src/components/`, and `src/features/` | Routed desktop composition, accessible interaction, honest state/provenance display, charts, forms         | SQL, provider SDKs, authoritative financial arithmetic |
 
 `src/infrastructure/composition-root.ts` is the server-only assembly boundary. It loads strict
-configuration, opens/migrates one process database client, selects `yahoo`, `offline`, or
-guarded `fixture` provider mode, constructs repositories and services, and registers the thin
+configuration, opens/migrates one process database client, selects `yahoo`, `hybrid`, strict `ibkr`, `offline`, or guarded `fixture` provider mode, constructs repositories and services, and registers the thin
 route adapters. Client components do not import it.
 
 ## Main component boundaries
@@ -148,7 +147,10 @@ asset ID / structured request
   -> return fresh, stale fallback, or unavailable
 ```
 
-Only `YahooMarketDataProvider` imports `yahoo-finance2`. It accepts validated symbols, not
+Only `YahooMarketDataProvider` imports `yahoo-finance2`. `IbkrMarketDataProvider` calls the
+fixed loopback Client Portal Gateway through typed read-only infrastructure clients, while
+`HybridMarketDataProvider` routes capabilities and preserves the provider that actually supplied
+each normalized value. It accepts validated symbols, not
 URLs. Raw Yahoo objects, cookies, crumbs, response bodies, and errors do not cross the
 normalizer. A failed attempt updates failure/backoff metadata but does not erase the last
 successful payload.

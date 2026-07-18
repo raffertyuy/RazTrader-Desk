@@ -584,7 +584,11 @@ export class IbkrMarketDataProvider implements MarketDataProvider {
     }
     const cacheKey = asset.providerSymbol.trim().toUpperCase();
     const stored = this.options.bindings?.findResolvedByCanonicalSymbol(cacheKey);
-    if (stored?.providerExternalId !== null && stored?.providerExternalId !== undefined && CONID_PATTERN.test(stored.providerExternalId)) {
+    if (
+      stored?.providerExternalId !== null &&
+      stored?.providerExternalId !== undefined &&
+      CONID_PATTERN.test(stored.providerExternalId)
+    ) {
       const identity = requestIdentity(asset);
       return {
         conid: stored.providerExternalId,

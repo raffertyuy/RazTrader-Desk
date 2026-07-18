@@ -83,7 +83,17 @@ function failure(code: ProviderFailure["code"]): ProviderFailure {
 function capabilities(provider: "YAHOO" | "IBKR"): ProviderCapabilities {
   return {
     provider,
-    supportedCapabilities: ["SEARCH", "QUOTE", "CHART", "FUNDAMENTALS", "DIVIDENDS", "ANALYST_TARGETS", "EARNINGS", "NEWS", "FX"],
+    supportedCapabilities: [
+      "SEARCH",
+      "QUOTE",
+      "CHART",
+      "FUNDAMENTALS",
+      "DIVIDENDS",
+      "ANALYST_TARGETS",
+      "EARNINGS",
+      "NEWS",
+      "FX",
+    ],
     maxQuoteBatchSize: 100,
     chartIntervals: ["1d"],
     supportsBatchQuotes: true,
@@ -284,10 +294,7 @@ describe("IBKR market-data provider", () => {
       }),
     });
     await expect(
-      fxProvider.getFxQuote(
-        { provider: "YAHOO", providerSymbol: "USDSGD=X" },
-        context,
-      ),
+      fxProvider.getFxQuote({ provider: "YAHOO", providerSymbol: "USDSGD=X" }, context),
     ).resolves.toMatchObject({
       provider: "IBKR",
       providerId: "12087792",
@@ -301,10 +308,7 @@ describe("IBKR market-data provider", () => {
   it("refuses ambiguous contracts and reports missing entitlements", async () => {
     const ambiguous = new IbkrMarketDataProvider({
       client: client({
-        contracts: [
-          ...AAPL_CONTRACT,
-          { ...AAPL_CONTRACT[0], conid: 999999 },
-        ],
+        contracts: [...AAPL_CONTRACT, { ...AAPL_CONTRACT[0], conid: 999999 }],
       }),
     });
     const result = await ambiguous.getQuotes(
@@ -371,13 +375,13 @@ describe("IBKR market-data provider", () => {
 describe("hybrid IBKR and Yahoo provider", () => {
   it("uses Yahoo after an IBKR quote failure and preserves actual provider provenance", async () => {
     const ibkr = new IbkrMarketDataProvider({
-      client: client({ contracts: AAPL_CONTRACT, snapshots: [{ ...AAPL_SNAPSHOT[0], "6509": "O" }] }),
+      client: client({
+        contracts: AAPL_CONTRACT,
+        snapshots: [{ ...AAPL_SNAPSHOT[0], "6509": "O" }],
+      }),
     });
     const hybrid = new HybridMarketDataProvider({ ibkr, yahoo: yahooStub() });
-    const result = await hybrid.getQuotes(
-      [{ provider: "YAHOO", providerSymbol: "AAPL" }],
-      context,
-    );
+    const result = await hybrid.getQuotes([{ provider: "YAHOO", providerSymbol: "AAPL" }], context);
     expect(result.get("AAPL")).toEqual({
       ok: true,
       value: expect.objectContaining({

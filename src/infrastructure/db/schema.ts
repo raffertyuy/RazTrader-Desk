@@ -157,7 +157,9 @@ export const assetProviderBindings = sqliteTable(
     exchangeCode: text("exchange_code"),
     currency: text("currency").notNull(),
     status: text("status", { enum: providerBindingStatuses }).notNull(),
-    identityConfidence: text("identity_confidence", { enum: providerIdentityConfidences }).notNull(),
+    identityConfidence: text("identity_confidence", {
+      enum: providerIdentityConfidences,
+    }).notNull(),
     lastValidatedAtMs: integer("last_validated_at_ms"),
     lastFailureCode: text("last_failure_code"),
     createdAtMs: integer("created_at_ms").notNull(),
@@ -165,7 +167,10 @@ export const assetProviderBindings = sqliteTable(
   },
   (table) => [
     uniqueIndex("asset_provider_bindings_asset_provider_unique").on(table.assetId, table.provider),
-    uniqueIndex("asset_provider_bindings_external_unique").on(table.provider, table.providerExternalId),
+    uniqueIndex("asset_provider_bindings_external_unique").on(
+      table.provider,
+      table.providerExternalId,
+    ),
     index("asset_provider_bindings_symbol_idx").on(
       table.provider,
       table.providerSymbol,
