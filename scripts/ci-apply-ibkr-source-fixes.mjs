@@ -31,6 +31,21 @@ const replacements = [
     from: "      providerId: null,",
     to: "      providerId: candidate.providerId ?? null,",
   },
+  {
+    path: "src/domain/backup/ai-context-schema.ts",
+    from: 'provider: z.enum(["YAHOO", "FIXTURE"]),',
+    to: 'provider: z.enum(["YAHOO", "IBKR", "FIXTURE"]),',
+  },
+  {
+    path: "src/infrastructure/ai/sqlite-ai-context-reader.ts",
+    from: 'import type { ProviderNewsItem } from "@/domain/market-data/types";',
+    to: 'import type { ProviderName, ProviderNewsItem } from "@/domain/market-data/types";',
+  },
+  {
+    path: "src/infrastructure/ai/sqlite-ai-context-reader.ts",
+    from: '  readonly provider: "YAHOO" | "FIXTURE";',
+    to: "  readonly provider: ProviderName;",
+  },
 ];
 
 for (const replacement of replacements) {
