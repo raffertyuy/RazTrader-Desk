@@ -15,6 +15,10 @@ import { AssetDetailService } from "@/application/services/asset-detail-service"
 import { ConvertedPortfolioService } from "@/application/services/converted-portfolio-service";
 import { FxService } from "@/application/services/fx-service";
 import {
+  IbkrDiagnosticsService,
+  setDefaultIbkrDiagnosticsService,
+} from "@/application/services/ibkr-diagnostics-service";
+import {
   ImportConfirmationService,
   setDefaultImportConfirmationService,
 } from "@/application/services/import-confirmation-service";
@@ -51,6 +55,7 @@ import { MarketCacheRepository } from "./cache/market-cache-repository";
 import { getProcessDatabaseClient, type DatabaseClient } from "./db/client";
 import { OnlineSafetyBackup } from "./db/online-backup";
 import { FixtureMarketDataProvider } from "./market-data/fixtures/fixture-provider";
+import { IbkrGatewayClient } from "./market-data/ibkr/ibkr-gateway-client";
 import { OfflineMarketDataProvider } from "./market-data/offline-provider";
 import { SqliteQuoteReader } from "./market-data/sqlite-quote-reader";
 import { YahooMarketDataProvider } from "./market-data/yahoo/yahoo-provider";
@@ -91,6 +96,7 @@ export interface CompositionRoot {
   readonly importConfirmationService: ImportConfirmationService;
   readonly backupService: BackupService;
   readonly aiContextService: AiContextService;
+  readonly ibkrDiagnosticsService: IbkrDiagnosticsService;
 }
 
 if (typeof window !== "undefined") {
@@ -105,6 +111,9 @@ function selectProvider(config: RuntimeConfig): MarketDataProvider {
       });
     case "offline":
       return new OfflineMarketDataProvider();
+    case "ibkr":
+      return new OfflineMarketDataProvider();
+    case "hybrid":
     case "yahoo":
       return new YahooMarketDataProvider();
   }
@@ -183,6 +192,10 @@ function createCompositionRoot(): CompositionRoot {
       watchlist,
     }),
   });
+  const ibkrDiagnosticsService = new IbkrDiagnosticsService({
+    client: new IbkrGatewayClient(config.ibkr),
+    marketDataMode: config.marketDataMode,
+  });
 
   setDefaultWatchlistService(watchlistService);
   setDefaultWatchlistRefreshService({
@@ -202,6 +215,7 @@ function createCompositionRoot(): CompositionRoot {
   setDefaultImportConfirmationService(importConfirmationService);
   setDefaultBackupService(backupService);
   setDefaultAiContextService(aiContextService);
+  setDefaultIbkrDiagnosticsService(ibkrDiagnosticsService);
   return {
     config,
     database,
@@ -230,6 +244,7 @@ function createCompositionRoot(): CompositionRoot {
     importConfirmationService,
     backupService,
     aiContextService,
+    ibkrDiagnosticsService,
   };
 }
 
