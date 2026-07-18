@@ -1,7 +1,4 @@
-import type {
-  IbkrConnectionStatus,
-  IbkrGatewayPort,
-} from "@/application/ports/ibkr-gateway";
+import type { IbkrConnectionStatus, IbkrGatewayPort } from "@/application/ports/ibkr-gateway";
 import { AppError } from "@/lib/api/errors";
 import type { MarketDataMode } from "@/lib/config/env";
 

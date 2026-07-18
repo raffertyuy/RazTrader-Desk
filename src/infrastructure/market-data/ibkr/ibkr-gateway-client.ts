@@ -2,10 +2,7 @@ import "server-only";
 
 import { request as httpsRequest } from "node:https";
 
-import type {
-  IbkrConnectionStatus,
-  IbkrGatewayPort,
-} from "@/application/ports/ibkr-gateway";
+import type { IbkrConnectionStatus, IbkrGatewayPort } from "@/application/ports/ibkr-gateway";
 import type { IbkrRuntimeConfig } from "@/lib/config/env";
 
 export interface IbkrGatewayResponse {
@@ -46,7 +43,10 @@ function safeBoolean(record: Readonly<Record<string, unknown>>, key: string): bo
 
 function safeMessage(record: Readonly<Record<string, unknown>>): string {
   const raw = typeof record.message === "string" ? record.message : "";
-  const normalized = raw.replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim();
+  const normalized = raw
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   return normalized.slice(0, 200);
 }
 

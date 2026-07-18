@@ -85,8 +85,15 @@ function parseIbkrBaseUrl(value: string): URL {
   if (!isLoopbackHostname(url.hostname)) {
     throw new ConfigError("RAZ_IBKR_BASE_URL must use localhost or a loopback IP address.");
   }
-  if (url.username.length > 0 || url.password.length > 0 || url.search.length > 0 || url.hash.length > 0) {
-    throw new ConfigError("RAZ_IBKR_BASE_URL must not contain credentials, a query, or a fragment.");
+  if (
+    url.username.length > 0 ||
+    url.password.length > 0 ||
+    url.search.length > 0 ||
+    url.hash.length > 0
+  ) {
+    throw new ConfigError(
+      "RAZ_IBKR_BASE_URL must not contain credentials, a query, or a fragment.",
+    );
   }
   const path = url.pathname.replace(/\/+$/, "");
   if (path !== "/v1/api") {

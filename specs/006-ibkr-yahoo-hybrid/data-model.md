@@ -16,21 +16,21 @@ Normalized cache entries remain provider-specific. A Yahoo fallback is stored un
 
 One canonical asset may have multiple provider identities.
 
-| Field | Meaning |
-| --- | --- |
-| `id` | Portable UUID primary key |
-| `asset_id` | Foreign key to canonical `assets.id` |
-| `provider` | `YAHOO`, `IBKR`, or guarded `FIXTURE` |
-| `provider_symbol` | Validated provider-specific symbol |
+| Field                  | Meaning                                                     |
+| ---------------------- | ----------------------------------------------------------- |
+| `id`                   | Portable UUID primary key                                   |
+| `asset_id`             | Foreign key to canonical `assets.id`                        |
+| `provider`             | `YAHOO`, `IBKR`, or guarded `FIXTURE`                       |
+| `provider_symbol`      | Validated provider-specific symbol                          |
 | `provider_external_id` | Provider-specific stable ID; IBKR uses decimal `conid` text |
-| `exchange_code` | Provider exchange/venue code when available |
-| `currency` | Three-letter uppercase currency |
-| `status` | `RESOLVED`, `AMBIGUOUS`, `FAILED`, or `DISABLED` |
-| `identity_confidence` | `CONFIRMED` or `PARTIAL` |
-| `last_validated_at_ms` | Last successful identity validation time |
-| `last_failure_code` | Safe bounded failure code, nullable |
-| `created_at_ms` | Creation instant |
-| `updated_at_ms` | Last modification instant |
+| `exchange_code`        | Provider exchange/venue code when available                 |
+| `currency`             | Three-letter uppercase currency                             |
+| `status`               | `RESOLVED`, `AMBIGUOUS`, `FAILED`, or `DISABLED`            |
+| `identity_confidence`  | `CONFIRMED` or `PARTIAL`                                    |
+| `last_validated_at_ms` | Last successful identity validation time                    |
+| `last_failure_code`    | Safe bounded failure code, nullable                         |
+| `created_at_ms`        | Creation instant                                            |
+| `updated_at_ms`        | Last modification instant                                   |
 
 ## Constraints
 

@@ -62,22 +62,22 @@ failure.
 
 ## Recommended capability policy
 
-| Capability | Primary source | Secondary source | Initial behavior |
-| --- | --- | --- | --- |
-| Asset search | Yahoo | IBKR contract search | Yahoo provides the friendly candidate list; IBKR confirms a selected contract and stores its `conid`. |
-| Current quote | IBKR | Yahoo | Prefer IBKR when authenticated and entitled; otherwise return an honestly labeled Yahoo result. |
-| Intraday chart | IBKR | Yahoo | Use IBKR where the requested interval and entitlement are available. |
-| One month through one year chart | IBKR | Yahoo | Prefer IBKR; preserve current normalized bar validation and cache behavior. |
-| Five year and maximum chart | Yahoo | None initially | Keep Yahoo initially because IBKR history is capped per request and requires careful chunking. |
-| FX | IBKR | Yahoo | Prefer IBKR; Yahoo remains fallback. Forex normally does not require a separate IBKR market-data subscription. |
-| Fundamentals | Yahoo | None | Do not depend on deprecated IBKR fundamental tags. |
-| Dividend history | Yahoo | None | This means market-wide declared dividend history, not dividends actually received in the account. |
-| Earnings | Yahoo | None | Preserve unavailable and not-applicable states. |
-| Analyst targets | Yahoo | None | Preserve existing source and horizon warnings. |
-| News metadata | Yahoo | None initially | An IBKR news adapter can be evaluated separately if the user subscribes to an eligible provider. |
-| Current account positions | IBKR | None | Read-only account snapshot. Do not mutate the RazTrader ledger automatically. |
-| Cash and account balances | IBKR | None | Read-only account snapshot with masked account identity in the UI. |
-| Trades, fees, dividends received, interest, cash movements | IBKR Flex Web Service | Manual CSV/backup workflows | Add only in a later reconciliation/import phase with preview, idempotency, and confirmation. |
+| Capability                                                 | Primary source        | Secondary source            | Initial behavior                                                                                               |
+| ---------------------------------------------------------- | --------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Asset search                                               | Yahoo                 | IBKR contract search        | Yahoo provides the friendly candidate list; IBKR confirms a selected contract and stores its `conid`.          |
+| Current quote                                              | IBKR                  | Yahoo                       | Prefer IBKR when authenticated and entitled; otherwise return an honestly labeled Yahoo result.                |
+| Intraday chart                                             | IBKR                  | Yahoo                       | Use IBKR where the requested interval and entitlement are available.                                           |
+| One month through one year chart                           | IBKR                  | Yahoo                       | Prefer IBKR; preserve current normalized bar validation and cache behavior.                                    |
+| Five year and maximum chart                                | Yahoo                 | None initially              | Keep Yahoo initially because IBKR history is capped per request and requires careful chunking.                 |
+| FX                                                         | IBKR                  | Yahoo                       | Prefer IBKR; Yahoo remains fallback. Forex normally does not require a separate IBKR market-data subscription. |
+| Fundamentals                                               | Yahoo                 | None                        | Do not depend on deprecated IBKR fundamental tags.                                                             |
+| Dividend history                                           | Yahoo                 | None                        | This means market-wide declared dividend history, not dividends actually received in the account.              |
+| Earnings                                                   | Yahoo                 | None                        | Preserve unavailable and not-applicable states.                                                                |
+| Analyst targets                                            | Yahoo                 | None                        | Preserve existing source and horizon warnings.                                                                 |
+| News metadata                                              | Yahoo                 | None initially              | An IBKR news adapter can be evaluated separately if the user subscribes to an eligible provider.               |
+| Current account positions                                  | IBKR                  | None                        | Read-only account snapshot. Do not mutate the RazTrader ledger automatically.                                  |
+| Cash and account balances                                  | IBKR                  | None                        | Read-only account snapshot with masked account identity in the UI.                                             |
+| Trades, fees, dividends received, interest, cash movements | IBKR Flex Web Service | Manual CSV/backup workflows | Add only in a later reconciliation/import phase with preview, idempotency, and confirmation.                   |
 
 ## Selected IBKR integration path
 

@@ -20,7 +20,7 @@
 - Client Portal Gateway is selected over TWS/IB Gateway for the first adapter so the existing Next.js server can use the official local HTTP API without an additional Python or Java bridge owned by RazTrader.
 - Five-year and maximum chart requests stay on Yahoo initially because IBKR historical responses are bounded and would require reviewed chunking.
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Keep RazTrader Useful Without IBKR (Priority: P1)
 
@@ -99,7 +99,7 @@ As the local operator, I can keep existing Yahoo-backed assets while RazTrader r
 - Hybrid mode falls back after an IBKR failure while the prior cache entry was sourced from a different provider.
 - The app runs in unauthenticated LAN mode; IBKR reads remain disabled unless a separate explicit opt-in is introduced.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -130,7 +130,7 @@ As the local operator, I can keep existing Yahoo-backed assets while RazTrader r
 - **QR-007**: The complete feature MUST pass the non-duplicative full verification gates on Node.js `24.18.0`, including the production build and one retained desktop browser journey for diagnostics/provenance.
 - **QR-008**: No recurring paid service is required. Live exchange data may depend on subscriptions chosen and paid directly by the user, but Yahoo/offline/local workflows remain available without them.
 
-### Out of Scope *(mandatory)*
+### Out of Scope _(mandatory)_
 
 - Order placement, order preview, order cancellation, automated trading, recommendations, or financial advice.
 - Importing or reconciling IBKR positions, balances, executions, transactions, commissions, dividends received, interest, deposits, withdrawals, or corporate actions.
@@ -141,18 +141,18 @@ As the local operator, I can keep existing Yahoo-backed assets while RazTrader r
 - Long-range IBKR chart chunking beyond one year.
 - Replacing Yahoo research capabilities that IBKR no longer supplies reliably.
 
-### Requirement Traceability *(mandatory)*
+### Requirement Traceability _(mandatory)_
 
-| Requirement | User Story / Scenario | Success Criterion | Planned Evidence |
-|-------------|-----------------------|-------------------|------------------|
-| FR-001–FR-003, QR-001 | US1 / all | SC-001, SC-002 | Configuration unit tests and hybrid provider integration tests |
-| FR-004–FR-007, QR-002–QR-004 | US3 / all | SC-003, SC-004 | Gateway client contract tests and endpoint allowlist security tests |
-| FR-008, FR-010, FR-013 | US2 / Scenarios 1-4 | SC-005, SC-006 | Recorded response normalizer and provider tests |
-| FR-009, FR-011 | US4 / all | SC-007 | Additive migration and repository compatibility tests |
-| FR-012, QR-005 | US1 / Scenario 2; US3 | SC-002, SC-008 | DTO/API tests and one desktop Playwright journey |
-| FR-014 | US2 / independent test | SC-009 | Explicit skipped-by-default live smoke script |
-| FR-015 | Out of scope | SC-010 | Static endpoint allowlist and source scan |
-| QR-006–QR-008 | all | SC-011 | Full non-duplicative verification and dependency/security review |
+| Requirement                  | User Story / Scenario  | Success Criterion | Planned Evidence                                                    |
+| ---------------------------- | ---------------------- | ----------------- | ------------------------------------------------------------------- |
+| FR-001–FR-003, QR-001        | US1 / all              | SC-001, SC-002    | Configuration unit tests and hybrid provider integration tests      |
+| FR-004–FR-007, QR-002–QR-004 | US3 / all              | SC-003, SC-004    | Gateway client contract tests and endpoint allowlist security tests |
+| FR-008, FR-010, FR-013       | US2 / Scenarios 1-4    | SC-005, SC-006    | Recorded response normalizer and provider tests                     |
+| FR-009, FR-011               | US4 / all              | SC-007            | Additive migration and repository compatibility tests               |
+| FR-012, QR-005               | US1 / Scenario 2; US3  | SC-002, SC-008    | DTO/API tests and one desktop Playwright journey                    |
+| FR-014                       | US2 / independent test | SC-009            | Explicit skipped-by-default live smoke script                       |
+| FR-015                       | Out of scope           | SC-010            | Static endpoint allowlist and source scan                           |
+| QR-006–QR-008                | all                    | SC-011            | Full non-duplicative verification and dependency/security review    |
 
 ### Key Entities
 
@@ -163,7 +163,7 @@ As the local operator, I can keep existing Yahoo-backed assets while RazTrader r
 - **IBKR Contract Candidate**: Bounded normalized contract-search result used only for deterministic binding resolution.
 - **Fallback Metadata**: Safe record of attempted provider, selected provider, and reason for fallback.
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 

@@ -70,13 +70,21 @@ describe("IBKR Client Portal Gateway diagnostics", () => {
       authenticated: false,
     });
     await expect(
-      client({ status: 200, retryAfter: null, body: { authenticated: false, connected: true } }).getConnectionStatus(),
+      client({
+        status: 200,
+        retryAfter: null,
+        body: { authenticated: false, connected: true },
+      }).getConnectionStatus(),
     ).resolves.toMatchObject({
       state: "LOGIN_REQUIRED",
       loginUrl: "https://127.0.0.1:5000/",
     });
     await expect(
-      client({ status: 200, retryAfter: null, body: { authenticated: true, connected: true } }).getConnectionStatus(),
+      client({
+        status: 200,
+        retryAfter: null,
+        body: { authenticated: true, connected: true },
+      }).getConnectionStatus(),
     ).resolves.toMatchObject({
       state: "AUTHENTICATED",
       authenticated: true,
@@ -86,10 +94,18 @@ describe("IBKR Client Portal Gateway diagnostics", () => {
       client({ status: 200, retryAfter: null, body: { competing: true } }).getConnectionStatus(),
     ).resolves.toMatchObject({ state: "COMPETING_SESSION" });
     await expect(
-      client({ status: 200, retryAfter: null, body: { message: "daily server reset" } }).getConnectionStatus(),
+      client({
+        status: 200,
+        retryAfter: null,
+        body: { message: "daily server reset" },
+      }).getConnectionStatus(),
     ).resolves.toMatchObject({ state: "MAINTENANCE" });
     await expect(
-      client({ status: 429, retryAfter: "30", body: { token: "do-not-expose" } }).getConnectionStatus(),
+      client({
+        status: 429,
+        retryAfter: "30",
+        body: { token: "do-not-expose" },
+      }).getConnectionStatus(),
     ).resolves.toMatchObject({ state: "RATE_LIMITED", retryAfterSeconds: 30 });
   });
 
