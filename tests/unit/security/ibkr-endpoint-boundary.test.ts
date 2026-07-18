@@ -1,0 +1,57 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+const gatewayClient = readFileSync(
+  resolve("src/infrastructure/market-data/ibkr/ibkr-gateway-client.ts"),
+  "utf8",
+);
+const marketDataClient = readFileSync(
+  resolve("src/infrastructure/market-data/ibkr/ibkr-market-data-client.ts"),
+  "utf8",
+);
+const combined = `${gatewayClient}\n${marketDataClient}`;
+
+const allowedPaths = [
+  "/iserver/auth/status",
+  "/tickle",
+  "/iserver/accounts",
+  "/iserver/secdef/search",
+  "/iserver/marketdata/snapshot",
+  "/iserver/marketdata/history",
+] as const;
+
+const forbiddenFragments = [
+  "/iserver/account/orders",
+  "/iserver/account/order",
+  "/iserver/reply",
+  "/iserver/questions",
+  "/iserver/account/trades",
+  "/portfolio/",
+  "/pa/transactions",
+  "/fyi/notifications/more",
+  "NODE_TLS_REJECT_UNAUTHORIZED",
+] as const;
+
+describe("IBKR read-only endpoint boundary", () => {
+  it("contains only the reviewed gateway and market-data endpoint literals", () => {
+    for (const path of allowedPaths) {
+      expect(combined).toContain(path);
+    }
+    const endpointLiterals = [...combined.matchAll(/["'`](\/[^"'`\s?]+)["'`]/g)].map(
+      (match) => match[1]!,
+    );
+    const ibkrEndpoints = endpointLiterals.filter(
+      (path) => path.startsWith("/iserver/") || path === "/tickle",
+    );
+    expect(new Set(ibkrEndpoints)).toEqual(new Set(allowedPaths));
+  });
+
+  it("contains no account mutation, order, reply, transaction, or process-wide TLS escape", () => {
+    for (const fragment of forbiddenFragments) {
+      expect(combined).not.toContain(fragment);
+    }
+    expect(combined).not.toMatch(/method:\s*["'](?:POST|PUT|PATCH|DELETE)["']/);
+  });
+});
