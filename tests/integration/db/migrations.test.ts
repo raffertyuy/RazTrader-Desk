@@ -10,6 +10,7 @@ import { migrateDatabaseFromEnvironment } from "../../../scripts/migrate";
 import { createTestDatabase, migrationsFolder, type TestDatabase } from "./test-database";
 
 const expectedTables = [
+  "asset_provider_bindings",
   "assets",
   "idempotency_records",
   "import_batches",
@@ -20,6 +21,8 @@ const expectedTables = [
   "user_preferences",
   "watchlist_memberships",
 ];
+
+const LEGACY_ASSET_ID = "11111111-1111-4111-8111-111111111111";
 
 describe("SQLite migrations", () => {
   let database: TestDatabase | undefined;
@@ -75,7 +78,7 @@ describe("SQLite migrations", () => {
     expect(after.count).toBeGreaterThan(0);
   });
 
-  it("upgrades a database created from the committed prior migration", () => {
+  it("upgrades a legacy database and seeds one provider binding per existing asset", () => {
     database = createTestDatabase({ migrate: false });
     const priorFolder = join(database.directory, "prior-migrations");
     const priorMeta = join(priorFolder, "meta");
@@ -99,6 +102,17 @@ describe("SQLite migrations", () => {
         .get(),
     ).toBeUndefined();
 
+    database.client.sqlite
+      .prepare(
+        `INSERT INTO assets (
+           id, display_symbol, provider_symbol, name, asset_type, exchange_code,
+           exchange_name, exchange_timezone, native_currency, provider, provider_id,
+           metadata_source, enrichment_status, enrichment_error_code, created_at_ms, updated_at_ms
+         ) VALUES (?, 'AAPL', 'AAPL', 'Apple Inc.', 'US_STOCK', 'NMS', 'NasdaqGS',
+                   'America/New_York', 'USD', 'YAHOO', NULL, 'PROVIDER', 'RESOLVED', NULL, 1, 1)`,
+      )
+      .run(LEGACY_ASSET_ID);
+
     runMigrations(database.client.orm, migrationsFolder);
     expect(
       database.client.sqlite
@@ -107,6 +121,24 @@ describe("SQLite migrations", () => {
         )
         .get(),
     ).toEqual({ name: "idempotency_records" });
+    expect(
+      database.client.sqlite
+        .prepare(
+          `SELECT asset_id, provider, provider_symbol, provider_external_id, currency, status,
+                  identity_confidence
+             FROM asset_provider_bindings
+            WHERE asset_id = ?`,
+        )
+        .get(LEGACY_ASSET_ID),
+    ).toEqual({
+      asset_id: LEGACY_ASSET_ID,
+      provider: "YAHOO",
+      provider_symbol: "AAPL",
+      provider_external_id: null,
+      currency: "USD",
+      status: "RESOLVED",
+      identity_confidence: "CONFIRMED",
+    });
   });
 
   it("enforces foreign keys, WAL, synchronous FULL, and a five-second busy timeout", () => {
