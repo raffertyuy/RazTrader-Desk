@@ -44,7 +44,7 @@ const MAX_RESPONSE_BYTES = 1_048_576;
 const SYMBOL_PATTERN = /^[A-Z0-9 .&/-]{1,32}$/;
 const CONID_PATTERN = /^\d{1,20}$/;
 const FIELD_PATTERN = /^\d{1,5}$/;
-const PERIOD_PATTERN = /^\d{1,3}[dwm y]$/;
+const PERIOD_PATTERN = /^\d{1,3}[dwmy]$/;
 const BAR_VALUES = new Set(["1min", "2min", "5min", "15min", "30min", "1h", "1d", "1w", "1m"]);
 
 function parseRetryAfter(value: string | string[] | undefined): number | null {

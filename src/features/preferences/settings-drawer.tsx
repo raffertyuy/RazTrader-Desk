@@ -13,6 +13,7 @@ import type { PreferencesDto, PreferencesPatchDto } from "@/lib/client/contracts
 
 import styles from "./settings-drawer.module.css";
 import { useTheme, type ThemePreference } from "./theme-provider";
+import { useIbkrDiagnostics } from "./use-ibkr-diagnostics";
 import { preferenceFailure, usePreferences } from "./use-preferences";
 
 interface PreferencesForm {
@@ -68,6 +69,7 @@ export function SettingsDrawer({
   const router = useRouter();
   const { setPreference } = useTheme();
   const preferences = usePreferences({ enabled: open });
+  const ibkr = useIbkrDiagnostics({ enabled: open });
   const persisted = useMemo(
     () => (preferences.data === undefined ? defaults : toForm(preferences.data)),
     [preferences.data],
@@ -274,6 +276,36 @@ export function SettingsDrawer({
                 onChange={(event) => update("watchlistRefreshSeconds", event.target.value)}
               />
             </Field>
+          </fieldset>
+          <fieldset className={styles.fields}>
+            <legend>Interactive Brokers</legend>
+            {ibkr.isLoading ? <p role="status">Checking the local IBKR gateway…</p> : null}
+            {ibkr.error === undefined ? null : (
+              <p role="alert">The local IBKR gateway status could not be read.</p>
+            )}
+            {ibkr.data === undefined ? null : (
+              <>
+                <p>
+                  <strong>{ibkr.data.state.replaceAll("_", " ")}</strong> — {ibkr.data.safeMessage}
+                </p>
+                <p>
+                  Gateway: <code>{ibkr.data.gatewayOrigin}</code>
+                </p>
+                {ibkr.data.fallbackActive ? (
+                  <p>Yahoo Finance fallback is active for eligible market-data requests.</p>
+                ) : null}
+                {ibkr.data.loginUrl === null ? null : (
+                  <p>
+                    <a href={ibkr.data.loginUrl} target="_blank" rel="noopener noreferrer">
+                      Open local IBKR login
+                    </a>
+                  </p>
+                )}
+              </>
+            )}
+            <Button type="button" variant="quiet" onClick={() => void ibkr.refresh()}>
+              Refresh IBKR status
+            </Button>
           </fieldset>
           <p className={styles.help}>
             Native-currency accounting remains authoritative. Preferences stay on this device.

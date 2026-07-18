@@ -2,8 +2,10 @@
 
 ## Source policy
 
-RazTrader Desk uses Yahoo Finance through the server-only `yahoo-finance2` adapter as its normal
-zero-cost market-data source. Yahoo is unofficial, may be delayed, rate-limited, incomplete,
+RazTrader Desk uses Yahoo Finance through the server-only `yahoo-finance2` adapter as its default
+zero-cost market-data source. Optional hybrid mode also uses the official local IBKR Client Portal
+Gateway for read-only quotes, FX, and charts through one year. IBKR never becomes a startup
+requirement and no trading endpoint is implemented. Yahoo is unofficial, may be delayed, rate-limited, incomplete,
 changed, or unavailable, and supplies no service-level or real-time guarantee. The application
 is useful without it: user data lives in SQLite and the last successful normalized market
 payload may remain available with an honest cached or stale label.
@@ -19,6 +21,8 @@ provider URL, and Cache Storage is not a market-data source.
 | `RAZ_MARKET_DATA_MODE` | Provider behavior                                                                            | Intended use                                                   |
 | ---------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | `yahoo`                | Makes bounded server-side Yahoo requests and persists normalized successes/failures          | Normal local use                                               |
+| `hybrid`               | Yahoo research/search plus IBKR-preferred quote, FX, and <=1-year chart requests              | Optional local Client Portal Gateway use                       |
+| `ibkr`                 | Strict read-only IBKR market data for supported capabilities                                  | Diagnostics and broker-aligned data without Yahoo fallback     |
 | `offline`              | Makes no upstream request; cache misses are unavailable and prior successes can remain stale | Deliberate server-reachable provider-degradation testing/use   |
 | `fixture`              | Reads deterministic reviewed test data                                                       | Automated tests only; requires `RAZ_ENABLE_TEST_FIXTURES=true` |
 

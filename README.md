@@ -5,9 +5,10 @@ investor. It tracks US and Singapore shares and ETFs plus forex pairs, keeps an 
 buy/sell/snapshot audit trail, imports existing positions from CSV, and shows
 provider-sourced market context without requiring a cloud account or paid data service.
 
-The application is informational only. It does not connect to a broker, place orders, or
-provide financial advice. Yahoo Finance data is unofficial, may be delayed or incomplete,
-and has no availability guarantee.
+The application is informational only. It can optionally read market data from a locally
+authenticated Interactive Brokers Client Portal Gateway, but it never places, previews, modifies,
+or cancels orders and does not provide financial advice. Yahoo Finance data remains unofficial,
+may be delayed or incomplete, and has no availability guarantee.
 
 ## What is included
 
@@ -33,8 +34,10 @@ and has no availability guarantee.
 - A current desktop browser and a window of at least 1280x720 CSS pixels. Chromium is the retained
   automated browser; Firefox and WebKit changes require applicable manual checks.
 
-No cloud database, API key, login, broker account, or paid service is required. Internet
-access is needed for the first dependency/browser install and for optional live Yahoo data.
+No cloud database, API key, login, broker account, or paid service is required for normal
+Yahoo/offline operation. Internet access is needed for the first dependency/browser install and
+for optional live data. Hybrid/IBKR mode additionally requires the official Client Portal Gateway,
+a suitable Java runtime, and an interactive local IBKR login with two-factor authentication.
 Normal automated tests use deterministic fixtures.
 
 ## First local start
@@ -97,13 +100,17 @@ The defaults in `.env.example` are suitable for local use:
 RAZ_DATA_DIR=./.data
 DATABASE_URL=file:./.data/raz-trader.sqlite
 RAZ_MARKET_DATA_MODE=yahoo
+RAZ_IBKR_BASE_URL=https://127.0.0.1:5000/v1/api
+RAZ_IBKR_TLS_MODE=local-self-signed
 ```
 
 | Setting                | Meaning                                                                |
 | ---------------------- | ---------------------------------------------------------------------- |
 | `RAZ_DATA_DIR`         | Ignored directory for private runtime artifacts.                       |
 | `DATABASE_URL`         | Local `file:` SQLite URL. Keep it under the private data directory.    |
-| `RAZ_MARKET_DATA_MODE` | `yahoo` for optional live requests or `offline` for no provider calls. |
+| `RAZ_MARKET_DATA_MODE` | `yahoo` (default), `hybrid`, strict `ibkr`, or `offline`. |
+| `RAZ_IBKR_BASE_URL` | Exact HTTPS loopback Client Portal Gateway API root ending in `/v1/api`. |
+| `RAZ_IBKR_TLS_MODE` | `local-self-signed` for the gateway default or `strict` for a trusted local certificate. |
 
 `fixture` is test-only. It is rejected unless `RAZ_ENABLE_TEST_FIXTURES=true`, and test data
 is visibly identified as synthetic. Do not enable fixture mode for a real portfolio.
@@ -155,6 +162,10 @@ positions are recomputed from ledger events; there is no editable `positions` ta
 - `yahoo`: server-side requests through `yahoo-finance2`; normalized results are stored in
   SQLite. A failure may return the last successful value as cached/stale, but never silently
   substitutes fixtures.
+- `hybrid`: uses Yahoo for search and research, prefers IBKR for quotes, FX, and charts through
+  one year, and visibly falls back to Yahoo when IBKR is unavailable or not entitled.
+- `ibkr`: strict read-only IBKR market-data mode for existing assets; IBKR-owned capabilities do
+  not silently fall back to Yahoo. Research sections unsupported by IBKR remain unavailable.
 - `offline`: makes no provider calls. Existing local user data remains available, and prior
   normalized cache entries may be used with honest stale/unavailable labels.
 - `fixture`: deterministic tests only, protected by the explicit guard described above.

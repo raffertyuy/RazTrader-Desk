@@ -68,6 +68,7 @@ import { IdempotencyRepository } from "./repositories/idempotency-repository";
 import { ImportRepository } from "./repositories/import-repository";
 import { LedgerRepository } from "./repositories/ledger-repository";
 import { PlanningRepository } from "./repositories/planning-repository";
+import { ProviderBindingRepository } from "./repositories/provider-binding-repository";
 import { PreferencesRepository } from "./repositories/preferences-repository";
 import { WatchlistRepository } from "./repositories/watchlist-repository";
 
@@ -134,9 +135,11 @@ function createCompositionRoot(): CompositionRoot {
   const config = loadConfig();
   const database = getProcessDatabaseClient({ databaseUrl: config.databaseUrl });
   const gatewayClient = new IbkrGatewayClient(config.ibkr);
+  const providerBindings = new ProviderBindingRepository(database);
   const yahooProvider = new YahooMarketDataProvider();
   const ibkrProvider = new IbkrMarketDataProvider({
     client: new IbkrMarketDataClient(config.ibkr),
+    bindings: providerBindings,
   });
   const hybridProvider = new HybridMarketDataProvider({
     ibkr: ibkrProvider,
