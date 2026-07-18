@@ -8,7 +8,7 @@ async function update(path, transform) {
 
 await update("src/application/services/market-workspace-service.ts", (source) =>
   source
-    .replace('    readonly provider: ProviderName;', '    readonly provider: "YAHOO" | "FIXTURE";')
+    .replace("    readonly provider: ProviderName;", '    readonly provider: "YAHOO" | "FIXTURE";')
     .replace("  ProviderName,\n", ""),
 );
 

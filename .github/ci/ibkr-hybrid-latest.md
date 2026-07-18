@@ -1,73 +1,73 @@
 # IBKR Hybrid CI — PASS
 
-- Commit tested: `1e0c4e7578b6ddeb4cd060ef64ff8ef312e85a67`
+- Commit tested: `c96b9c57cf0ccca33b3d36ad06ccdeebfce84783`
 - Last stage: `npm audit --audit-level=high`
 - Node: `v24.18.0`
 
 ```text
- [32m✓[39m [30m[43m jsdom-components [49m[39m tests/unit/components/market-data-values.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[32m 201[2mms[22m[39m
- [32m✓[39m [30m[43m jsdom-components [49m[39m tests/unit/components/safe-markdown.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[32m 175[2mms[22m[39m
+ [32m✓[39m [30m[43m jsdom-components [49m[39m tests/unit/components/market-data-values.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[32m 244[2mms[22m[39m
+ [32m✓[39m [30m[43m jsdom-components [49m[39m tests/unit/components/safe-markdown.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[32m 214[2mms[22m[39m
  [2m[90m↓[39m[22m [30m[42m live-provider [49m[39m tests/live/ibkr-provider.live.test.ts [2m([22m[2m1 test[22m[2m | [22m[33m1 skipped[39m[2m)[22m
  [2m[90m↓[39m[22m [30m[42m live-provider [49m[39m tests/live/yahoo-provider.live.test.ts [2m([22m[2m1 test[22m[2m | [22m[33m1 skipped[39m[2m)[22m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/db/idempotency-repository.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 266[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/imports/import-services.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 46[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/ai/sqlite-context-reader.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 88[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/db/migrations.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 108[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/backup/backup-repository.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 110[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/db/schema-constraints.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 104[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/imports/sample-import.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 94[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/db/idempotency-repository.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 182[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/imports/import-services.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 43[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/ai/sqlite-context-reader.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 78[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/db/migrations.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 100[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/backup/backup-repository.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 107[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/db/schema-constraints.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 95[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/imports/sample-import.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 124[2mms[22m[39m
  [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/backup/backup-service.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 34[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/market-data/sqlite-quote-reader.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 91[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/repositories/ledger.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 63[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/imports/import-modes.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 188[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/market-data/sqlite-quote-reader.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 88[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/repositories/ledger.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 65[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/imports/import-modes.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 203[2mms[22m[39m
  [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/repositories/import.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 79[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/repositories/watchlist.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 55[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/cache/market-cache-repository.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 53[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/market-data/converted-portfolio-service.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 15[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/db/provider-binding-repository.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 51[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/ai/context-export.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 13[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/backup/online-backup.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 40[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/market-data/asset-detail-service.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 19[2mms[22m[39m
- [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/db/database-repository.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 67[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/backup/backup-schema.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 53[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/ibkr-provider.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 17[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/yahoo-provider.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 28[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/components/legacy-pwa-cleanup.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 23[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/imports/import-preview.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 28[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/yahoo-normalizer.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 25[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/security/desktop-client-boundaries.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 48[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/application/watchlist-service.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 10[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/provider-contract.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 10[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/cache-policy.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 19[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/accounting/ledger-projector.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 12[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/ibkr-gateway-client.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 10[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/lib/config.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 15[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/accounting/ledger-validation.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 10[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/lib/client-api.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 33[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/ibkr-market-data-client.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 8[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/currency/portfolio-aggregation.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 16[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/security/runtime-headers.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 5[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/imports/import-limits.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 50[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/imports/csv-parser.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 13[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/fx-service.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 21[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/domain/decimal.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 8[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/news-normalization.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 7[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/lib/time.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 20[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/accounting/accounting-regression.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/repositories/watchlist.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 53[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/cache/market-cache-repository.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 50[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/market-data/converted-portfolio-service.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/db/provider-binding-repository.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 49[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/ai/context-export.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/backup/online-backup.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 36[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/market-data/asset-detail-service.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+ [32m✓[39m [30m[45m node-integration [49m[39m tests/integration/db/database-repository.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 63[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/backup/backup-schema.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 56[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/ibkr-provider.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/yahoo-provider.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 32[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/components/legacy-pwa-cleanup.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 25[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/imports/import-preview.test.ts [2m([22m[2m11 tests[22m[2m)[22m[32m 32[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/yahoo-normalizer.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 29[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/security/desktop-client-boundaries.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 55[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/application/watchlist-service.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/provider-contract.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/cache-policy.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/accounting/ledger-projector.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/ibkr-gateway-client.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/lib/config.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/accounting/ledger-validation.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/lib/client-api.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 38[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/ibkr-market-data-client.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/currency/portfolio-aggregation.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/security/runtime-headers.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/imports/import-limits.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 63[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/imports/csv-parser.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/fx-service.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/domain/decimal.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/market-data/news-normalization.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/lib/time.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 22[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/accounting/accounting-regression.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 9[2mms[22m[39m
  [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/security/ibkr-endpoint-boundary.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 6[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/currency/fx-conversion.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 8[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/indicators/technical-indicators.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 10[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/domain/assets/symbols.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 5[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/security/markdown-policy.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 6[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/scripts/local-runtime.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 4[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/security/urls.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 5[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/domain/market-data/analysis.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 6[2mms[22m[39m
- [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/domain/schemas.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/currency/fx-conversion.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/indicators/technical-indicators.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/domain/assets/symbols.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/security/markdown-policy.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/scripts/local-runtime.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/security/urls.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/domain/market-data/analysis.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m [30m[45m node-unit [49m[39m tests/unit/domain/schemas.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 21[2mms[22m[39m
 
 [2m Test Files [22m [1m[32m63 passed[39m[22m[2m | [22m[33m2 skipped[39m[90m (65)[39m
 [2m      Tests [22m [1m[32m283 passed[39m[22m[2m | [22m[33m2 skipped[39m[90m (285)[39m
-[2m   Start at [22m 16:15:13
-[2m   Duration [22m 24.86s[2m (transform 1.41s, setup 702ms, import 11.43s, tests 3.43s, environment 1.65s)[22m
+[2m   Start at [22m 16:19:56
+[2m   Duration [22m 28.53s[2m (transform 1.53s, setup 867ms, import 13.49s, tests 3.31s, environment 2.05s)[22m
 
 
 > raztrader-desk@0.1.0 prebuild
@@ -88,15 +88,15 @@ https://nextjs.org/telemetry
   ✓ typedEnv
 
   Creating an optimized production build ...
-✓ Compiled successfully in 11.6s
+✓ Compiled successfully in 13.7s
   Running TypeScript ...
-  Finished TypeScript in 8.9s ...
+  Finished TypeScript in 10.1s ...
   Collecting page data using 1 worker ...
   Generating static pages using 1 worker (0/16) ...
   Generating static pages using 1 worker (4/16) 
   Generating static pages using 1 worker (8/16) 
   Generating static pages using 1 worker (12/16) 
-✓ Generating static pages using 1 worker (16/16) in 168ms
+✓ Generating static pages using 1 worker (16/16) in 238ms
   Finalizing page optimization ...
 
 Route (app)
@@ -189,10 +189,10 @@ Chrome Headless Shell 149.0.7827.55 (playwright chromium-headless-shell v1228) d
 Database migrations completed successfully.
 Running 2 tests using 1 worker
 
-  ✓  1 [runtime-chromium] › tests/e2e/runtime-security.spec.ts:11:1 › the active runtime serves the workspace with its environment-specific security policy (4.9s)
-  ✓  2 [runtime-chromium] › tests/e2e/runtime-security.spec.ts:39:1 › the local HTTP mutation guard ignores spoofed forwarded target metadata (957ms)
+  ✓  1 [runtime-chromium] › tests/e2e/runtime-security.spec.ts:11:1 › the active runtime serves the workspace with its environment-specific security policy (5.5s)
+  ✓  2 [runtime-chromium] › tests/e2e/runtime-security.spec.ts:39:1 › the local HTTP mutation guard ignores spoofed forwarded target metadata (1.0s)
 
-  2 passed (8.8s)
+  2 passed (9.7s)
 
 > raztrader-desk@0.1.0 test:e2e
 > tsx scripts/run-playwright.ts e2e
@@ -203,15 +203,15 @@ Database migrations completed successfully.
   ✓ typedEnv
 
   Creating an optimized production build ...
-✓ Compiled successfully in 11.5s
+✓ Compiled successfully in 13.8s
   Running TypeScript ...
-  Finished TypeScript in 9.5s ...
+  Finished TypeScript in 10.6s ...
   Collecting page data using 1 worker ...
   Generating static pages using 1 worker (0/16) ...
   Generating static pages using 1 worker (4/16) 
   Generating static pages using 1 worker (8/16) 
   Generating static pages using 1 worker (12/16) 
-✓ Generating static pages using 1 worker (16/16) in 170ms
+✓ Generating static pages using 1 worker (16/16) in 196ms
   Finalizing page optimization ...
 
 Route (app)
@@ -257,22 +257,22 @@ Route (app)
 
 Running 14 tests using 1 worker
 
-  ✓   1 [desktop-chromium] › tests/e2e/asset-detail.spec.ts:12:1 › routed asset research keeps its hierarchy, provenance, and refresh contract (1.5s)
-  ✓   2 [desktop-chromium] › tests/e2e/backup-restore.spec.ts:82:1 › invalid restore is rejected before a focused whole-dataset replacement (958ms)
-  ✓   3 [desktop-chromium] › tests/e2e/bulk-import.spec.ts:89:1 › the dedicated desktop route previews and atomically confirms the exact sample bytes (770ms)
-  ✓   4 [desktop-chromium] › tests/e2e/bulk-import.spec.ts:224:1 › safe re-import, reset acknowledgement, invalid rows, and reload remain explicit (1.6s)
-  ✓   5 [desktop-chromium] › tests/e2e/ibkr-diagnostics.spec.ts:37:1 › settings explains degraded IBKR status and exposes only the fixed local login action (596ms)
-  ✓   6 [desktop-chromium] › tests/e2e/multi-currency-portfolio.spec.ts:29:1 › the routed Portfolio keeps native authority and discloses complete sourced FX (716ms)
-  ✓   7 [desktop-chromium] › tests/e2e/multi-currency-portfolio.spec.ts:121:1 › missing FX leaves every converted result unavailable while native subtotals stay exact (405ms)
-  ✓   8 [desktop-chromium] › tests/e2e/portfolio-ledger.spec.ts:53:1 › create, edit, and confirmed delete preserve exact strings, audit arithmetic, versions, idempotency, and focus (1.7s)
-  ✓   9 [desktop-chromium] › tests/e2e/portfolio-ledger.spec.ts:158:1 › oversell rejection preserves the exact draft and leaves the ledger projection unchanged (1.4s)
+  ✓   1 [desktop-chromium] › tests/e2e/asset-detail.spec.ts:12:1 › routed asset research keeps its hierarchy, provenance, and refresh contract (1.1s)
+  ✓   2 [desktop-chromium] › tests/e2e/backup-restore.spec.ts:82:1 › invalid restore is rejected before a focused whole-dataset replacement (1.1s)
+  ✓   3 [desktop-chromium] › tests/e2e/bulk-import.spec.ts:89:1 › the dedicated desktop route previews and atomically confirms the exact sample bytes (855ms)
+  ✓   4 [desktop-chromium] › tests/e2e/bulk-import.spec.ts:224:1 › safe re-import, reset acknowledgement, invalid rows, and reload remain explicit (1.9s)
+  ✓   5 [desktop-chromium] › tests/e2e/ibkr-diagnostics.spec.ts:37:1 › settings explains degraded IBKR status and exposes only the fixed local login action (673ms)
+  ✓   6 [desktop-chromium] › tests/e2e/multi-currency-portfolio.spec.ts:29:1 › the routed Portfolio keeps native authority and discloses complete sourced FX (776ms)
+  ✓   7 [desktop-chromium] › tests/e2e/multi-currency-portfolio.spec.ts:121:1 › missing FX leaves every converted result unavailable while native subtotals stay exact (450ms)
+  ✓   8 [desktop-chromium] › tests/e2e/portfolio-ledger.spec.ts:53:1 › create, edit, and confirmed delete preserve exact strings, audit arithmetic, versions, idempotency, and focus (1.8s)
+  ✓   9 [desktop-chromium] › tests/e2e/portfolio-ledger.spec.ts:158:1 › oversell rejection preserves the exact draft and leaves the ledger projection unchanged (1.5s)
   ✓  10 [desktop-chromium] › tests/e2e/portfolio-ledger.spec.ts:202:1 › a confirmed snapshot reset adds an audit baseline without erasing earlier history (1.4s)
-  ✓  11 [desktop-chromium] › tests/e2e/provider-outage.spec.ts:40:1 › fresh, stale provider-error, and unavailable rows retain explicit evidence (753ms)
-  ✓  12 [desktop-chromium] › tests/e2e/runtime-security.spec.ts:11:1 › the active runtime serves the workspace with its environment-specific security policy (860ms)
-  ✓  13 [desktop-chromium] › tests/e2e/runtime-security.spec.ts:39:1 › the local HTTP mutation guard ignores spoofed forwarded target metadata (64ms)
-  ✓  14 [desktop-chromium] › tests/e2e/watchlist.spec.ts:29:1 › the routed desktop Watchlist preserves dense comparison, provenance, and canonical mutations (2.2s)
+  ✓  11 [desktop-chromium] › tests/e2e/provider-outage.spec.ts:40:1 › fresh, stale provider-error, and unavailable rows retain explicit evidence (864ms)
+  ✓  12 [desktop-chromium] › tests/e2e/runtime-security.spec.ts:11:1 › the active runtime serves the workspace with its environment-specific security policy (902ms)
+  ✓  13 [desktop-chromium] › tests/e2e/runtime-security.spec.ts:39:1 › the local HTTP mutation guard ignores spoofed forwarded target metadata (75ms)
+  ✓  14 [desktop-chromium] › tests/e2e/watchlist.spec.ts:29:1 › the routed desktop Watchlist preserves dense comparison, provenance, and canonical mutations (2.4s)
 
-  14 passed (17.1s)
+  14 passed (18.2s)
 # npm audit report
 
 esbuild  <=0.24.2
