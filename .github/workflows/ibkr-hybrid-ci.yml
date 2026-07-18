@@ -131,13 +131,13 @@ jobs:
       - name: Package formatted source
         if: always()
         shell: bash
-        run: tar --exclude=.git --exclude=node_modules --exclude=.next --exclude=.data -czf raztrader-source.tgz .
+        run: tar --exclude=.git --exclude=node_modules --exclude=.next --exclude=.data -czf /tmp/raztrader-source.tgz .
       - name: Upload formatted source
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: raztrader-source-${{ github.sha }}
-          path: raztrader-source.tgz
+          path: /tmp/raztrader-source.tgz
           retention-days: 1
       - name: Commit deterministic formatting and report
         if: always()
