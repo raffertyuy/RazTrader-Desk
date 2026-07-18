@@ -61,7 +61,7 @@ function aiSession(
 
 function aiFreshness(quote: ReturnType<SqliteQuoteReader["getQuote"]>): {
   readonly status: "FRESH" | "DELAYED" | "CACHED" | "STALE" | "UNAVAILABLE";
-  readonly provider: "YAHOO" | "FIXTURE";
+  readonly provider: ProviderName;
   readonly sourceAt: string | null;
   readonly fetchedAt: string | null;
   readonly lastSuccessAt: string | null;
