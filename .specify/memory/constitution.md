@@ -1,25 +1,26 @@
 <!--
 Sync Impact Report
-- Version change: 3.0.0 -> 3.0.1
-- Project identity: Raz Trader Watchlist -> RazTrader Desk
-- Modified principles: none (non-semantic product naming amendment only)
-- Added sections: none; micro, focused, and full delivery profiles are defined in the existing
-  workflow section.
-- Removed requirements: none.
+- Version change: 3.0.1 -> 3.1.0
+- Amendment: permit optional read-only brokerage market/account data while preserving local-first operation and prohibiting every order/trading operation
+- Modified principles:
+  - II. Local-First, Zero-Cost Operation
+  - III. Explicit Architectural Boundaries
+  - IV. Security and Privacy by Default
+- Added requirements:
+  - broker connectivity must remain optional to startup and useful operation
+  - credentials, two-factor codes, cookies, and broker sessions never enter portable/local application data
+  - broker endpoints must be fixed, allowlisted, server-only, and read-only
+  - provider fallback and provenance remain explicit
+- Removed requirements: blanket prohibition on all brokerage connectivity
 - Templates:
-  - ✅ .specify/templates/plan-template.md (reviewed; no naming dependency)
-  - ✅ .specify/templates/spec-template.md (reviewed; no naming dependency)
-  - ✅ .specify/templates/tasks-template.md (reviewed; no naming dependency)
+  - ✅ .specify/templates/plan-template.md
+  - ✅ .specify/templates/spec-template.md
+  - ✅ .specify/templates/tasks-template.md
 - Runtime guidance reviewed:
-  - ✅ AGENTS.md, README.md, and current docs are reconciled by feature 005
-  - ✅ docs/initial_agents.md (explicitly labeled historical, not current guidance)
-  - ✅ .specify/extensions.yml (optional broad-worktree auto-commit hooks disabled)
-  - ✅ .specify/workflows/speckit/workflow.yml (documented as an unused vendor example)
-  - ✅ .specify/scripts/powershell/setup-plan.ps1 (reruns preserve an existing plan)
-- Active feature impact:
-  - ✅ specs/005-simplify-tests-rebrand reconciles current branding and test policy.
-  - ✅ specs/001 through specs/004 remain historical evidence.
-- Deferred items: none.
+  - ✅ AGENTS.md updated in the same feature branch
+  - ✅ specs/006-ibkr-yahoo-hybrid contains the active specification and plan
+  - ✅ docs/initial_agents.md remains historical, not current guidance
+- Deferred items: account reconciliation and historical broker activity remain future features
 -->
 
 # RazTrader Desk Constitution
@@ -45,25 +46,34 @@ The complete application MUST run for one user on a local machine with SQLite an
 service, cloud account, brokerage connection, or external authentication. Yahoo Finance is
 an unofficial, zero-cost market-data source and MUST remain optional to startup: cached and
 user-entered data MUST remain useful when it is delayed, unavailable, or rate-limited.
+Optional read-only brokerage integrations MAY improve market data or expose explicitly
+requested account information, but they MUST degrade safely when absent, logged out,
+resetting, unsubscribed, or unavailable and MUST NOT become a prerequisite for startup,
+portfolio access, ledger access, import, backup/restore, preferences, or Yahoo/offline use.
 Cloudflare, Supabase, OAuth, and other hosted infrastructure MAY be documented as future
 options but MUST NOT become local runtime requirements. The application MUST NOT execute,
-submit, or simulate brokerage orders.
+submit, preview, simulate, modify, cancel, or automate brokerage orders.
 
 Rationale: the product's defining operating model is private, inexpensive, and useful
-without reliable third-party connectivity.
+without reliable third-party connectivity, while optional read-only broker data can improve
+fidelity without turning RazTrader into a trading system.
 
 ### III. Explicit Architectural Boundaries
 
-Market-provider access, provider normalization, caching, persistence, portfolio accounting,
-bulk-import validation, currency conversion, application services, transport handlers, and
-UI rendering MUST remain separate concerns with typed contracts. Provider calls MUST execute
-server-side behind a `MarketDataProvider` boundary. Persistence MUST be accessed through a
-repository interface so domain logic is not coupled to SQLite. Provider response shapes and
-database records MUST NOT leak into domain calculations or client components. Portable IDs,
-UTC timestamps, migrations, and versioned data contracts are required.
+Market-provider and read-only broker access, provider normalization, caching, persistence,
+portfolio accounting, bulk-import validation, currency conversion, application services,
+transport handlers, and UI rendering MUST remain separate concerns with typed contracts.
+Provider and broker calls MUST execute server-side behind explicit application ports.
+Persistence MUST be accessed through a repository interface so domain logic is not coupled
+to SQLite. Provider response shapes, broker response shapes, and database records MUST NOT
+leak into domain calculations or client components. Portable IDs, UTC timestamps,
+migrations, and versioned data contracts are required. A canonical asset MAY retain more
+than one external provider identity, but each value and cache entry MUST preserve its actual
+source and provider-specific identity.
 
 Rationale: explicit boundaries keep accounting testable, make unreliable integrations
-replaceable, and preserve a credible path from local SQLite to future hosted persistence.
+replaceable, prevent brokerage concerns from contaminating the ledger, and preserve a
+credible path from local SQLite to future hosted persistence.
 
 ### IV. Security and Privacy by Default
 
@@ -71,34 +81,40 @@ All external, user-entered, CSV, JSON, and route input MUST be validated with ex
 row, column, and field limits. SQL MUST be parameterized. Rich notes, news, links, and third-
 party content MUST be sanitized or rendered as text, and outbound links MUST use safe schemes
 and isolation attributes. Server-side requests MUST be built from validated symbols and an
-allowlist of known provider hosts; arbitrary URL fetching is forbidden. State-changing HTTP
-requests MUST enforce same-origin protections. Secrets, local paths, stack traces, portfolio
-notes, databases, caches, and browser artifacts MUST NOT be exposed, logged, or committed.
-The application MUST NOT register or depend on a service worker, web-app manifest, browser
-installation flow, background sync, or Cache Storage. A release that removes a previously
-registered worker MUST safely unregister only the application's legacy worker and delete only
-its namespaced public caches. LAN access MUST be opt-in and accompanied by an
-unauthenticated-network warning.
+allowlist of known provider hosts; arbitrary URL fetching is forbidden. A local broker
+gateway MUST use an exact loopback origin, scoped TLS handling, typed read-only endpoint
+methods, bounded redirects, timeouts, pacing, and safe errors. Process-wide TLS weakening is
+forbidden. Brokerage usernames, passwords, two-factor codes, cookies, session identifiers,
+raw account identifiers, tokens, and raw upstream bodies MUST NOT be requested by browser
+components, persisted in SQLite, included in backups or AI exports, logged, or returned in
+public diagnostics. State-changing HTTP requests MUST enforce same-origin protections.
+Secrets, local paths, stack traces, portfolio notes, databases, caches, and browser artifacts
+MUST NOT be exposed, logged, or committed. The application MUST NOT register or depend on a
+service worker, web-app manifest, browser installation flow, background sync, or Cache
+Storage. A release that removes a previously registered worker MUST safely unregister only
+the application's legacy worker and delete only its namespaced public caches. LAN access
+MUST be opt-in and accompanied by an unauthenticated-network warning; broker reads MUST
+remain disabled in LAN mode unless a separately reviewed authenticated design permits them.
 
 Rationale: local-only operation reduces exposure but does not remove browser, import,
-dependency, network, or accidental-disclosure risks.
+dependency, provider, broker-session, network, or accidental-disclosure risks.
 
 ### V. Risk-Proportionate, Evidence-Based Delivery
 
 Delivery effort and verification MUST be proportional to semantic risk and affected boundaries.
 Financial calculations, ledger projection, imports, migrations, backup/restore, provider trust,
-and security or privacy boundaries MUST have deterministic automated regression evidence at the
-appropriate unit, integration, contract, or end-to-end layer. A defect in durable logic SHOULD
-begin with a test that reproduces the failure. Documentation, instruction, formatting, and trivial
-declarative changes MAY use focused static checks or a direct smoke when no durable logic or
-protected boundary changes.
+broker endpoint boundaries, and security or privacy boundaries MUST have deterministic automated
+regression evidence at the appropriate unit, integration, contract, or end-to-end layer. A defect
+in durable logic SHOULD begin with a test that reproduces the failure. Documentation, instruction,
+formatting, and trivial declarative changes MAY use focused static checks or a direct smoke when no
+durable logic or protected boundary changes.
 
-Normal tests MUST use deterministic provider fixtures and MUST NOT require live Yahoo access.
-During development, the smallest affected test set SHOULD run first. Full release evidence MUST
-include formatting, linting, strict type checking, deterministic tests, a production build,
-security review, and applicable browser regression, but the same suite or build MUST NOT be rerun
-through overlapping commands solely for ceremony. A task is complete when the evidence required
-by its selected delivery profile passes.
+Normal tests MUST use deterministic provider and broker fixtures and MUST NOT require live Yahoo
+or brokerage access. During development, the smallest affected test set SHOULD run first. Full
+release evidence MUST include formatting, linting, strict type checking, deterministic tests, a
+production build, security review, and applicable browser regression, but the same suite or build
+MUST NOT be rerun through overlapping commands solely for ceremony. A task is complete when the
+evidence required by its selected delivery profile passes.
 
 Rationale: financial and security failures need strong repeatable evidence, while indiscriminate
 artifacts and duplicate test runs slow feedback without improving confidence.
@@ -113,12 +129,14 @@ and clear master-detail relationships; it MUST NOT merely stretch a card-based m
 Primary workflows MUST remain keyboard accessible and usable in light, dark, and system themes
 with persistent preference, visible focus, adequate contrast, and non-color-only financial
 indicators. The UI MUST provide explicit loading, empty, error, provider-offline, stale, cached,
-unavailable, and destructive-confirmation states. Market values MUST show source, timestamp,
-session, and freshness; missing data MUST be shown as unavailable or not applicable rather than
-fabricated or replaced with zero. User-authored, provider-sourced, calculated, and AI-generated
-content MUST be visually distinguishable, and the product MUST display a financial-data and
-AI-content disclaimer. Below the supported viewport, the product MUST present an honest desktop-
-requirement notice rather than claim or approximate mobile usability.
+unavailable, broker-login, broker-entitlement, and destructive-confirmation states. Market values
+MUST show source, timestamp, session, and freshness; fallback MUST identify the provider that
+actually supplied the value and why the preferred provider was not used. Missing data MUST be
+shown as unavailable or not applicable rather than fabricated or replaced with zero. User-authored,
+provider-sourced, calculated, and AI-generated content MUST be visually distinguishable, and the
+product MUST display a financial-data and AI-content disclaimer. Below the supported viewport, the
+product MUST present an honest desktop-requirement notice rather than claim or approximate mobile
+usability.
 
 Rationale: the product is a private analytical workstation. Desktop information density,
 transparent provenance, and inclusive keyboard interaction are correctness requirements, while
@@ -132,16 +150,22 @@ mobile/PWA compromises would work against the intended workflow.
   accessible components, Tailwind CSS, SQLite with typed migrations, runtime validation, an
   RFC 4180-capable CSV parser, a capable open-source financial chart, Vitest, and Playwright,
   unless repository evidence establishes a compatible existing stack.
-- Recurring market-data API cost MUST remain exactly zero. Yahoo limitations, delays,
-  rate-limits, unofficial status, caching, and fallback behavior MUST be documented honestly.
+- Recurring application market-data API cost MUST remain exactly zero. Yahoo limitations,
+  delays, rate-limits, unofficial status, caching, and fallback behavior MUST be documented
+  honestly. A user MAY separately choose paid exchange subscriptions in a broker account, but
+  the app MUST remain useful without them.
+- Optional brokerage support MUST be read-only and local. It MAY retrieve market data and,
+  in separately specified features, account information or historical statements. It MUST
+  NOT expose order placement, order preview, order reply, order modification, cancellation,
+  algorithmic execution, or automatic trading operations.
 - Position import MUST be atomic, previewed, provenance-tracked, safe to re-import, and based
   on `POSITION_SNAPSHOT` events rather than artificial buys or sells.
 - The app MUST provide versioned, transactional JSON backup and restore plus a read-only,
   machine-readable local AI context that omits secrets and cannot mutate the ledger.
 - The normal UI MUST target desktop browsers only. It MUST NOT ship PWA metadata, an offline
   shell, service-worker registration, background sync, or a mobile-specific layout. Provider-
-  offline operation while the local server remains reachable MUST still preserve honest cached,
-  stale, and unavailable states.
+  offline and broker-offline operation while the local server remains reachable MUST still
+  preserve honest cached, stale, unavailable, and fallback states.
 - Dependencies MUST be open source or freely usable for local operation and pinned by the
   lockfile. New or changed dependencies MUST be reviewed for known vulnerabilities before the
   change is complete; the complete dependency tree MUST be reviewed for a release.
@@ -194,4 +218,4 @@ non-semantic clarification. The amendment date and Sync Impact Report MUST be up
 same change. Feature planning and final review MUST explicitly verify constitution compliance;
 unjustified violations block delivery.
 
-**Version**: 3.0.1 | **Ratified**: 2026-07-13 | **Last Amended**: 2026-07-14
+**Version**: 3.1.0 | **Ratified**: 2026-07-13 | **Last Amended**: 2026-07-18
