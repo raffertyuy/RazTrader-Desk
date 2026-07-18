@@ -1,9 +1,9 @@
-import type { MarketDataMode } from "@/lib/config/env";
-import { AppError } from "@/lib/api/errors";
 import type {
   IbkrConnectionStatus,
-  IbkrGatewayClient,
-} from "@/infrastructure/market-data/ibkr/ibkr-gateway-client";
+  IbkrGatewayPort,
+} from "@/application/ports/ibkr-gateway";
+import { AppError } from "@/lib/api/errors";
+import type { MarketDataMode } from "@/lib/config/env";
 
 export interface IbkrDiagnosticsDto extends IbkrConnectionStatus {
   readonly fallbackActive: boolean;
@@ -12,7 +12,7 @@ export interface IbkrDiagnosticsDto extends IbkrConnectionStatus {
 export class IbkrDiagnosticsService {
   public constructor(
     private readonly dependencies: {
-      readonly client: Pick<IbkrGatewayClient, "getConnectionStatus" | "keepSessionAlive">;
+      readonly client: IbkrGatewayPort;
       readonly marketDataMode: MarketDataMode;
     },
   ) {}
