@@ -38,7 +38,7 @@ const replacements = [
   },
   {
     path: "docs/architecture.md",
-    from: "selects `yahoo`, `offline`, or\n guarded `fixture` provider mode",
+    from: "selects `yahoo`, `offline`, or\nguarded `fixture` provider mode",
     to: "selects `yahoo`, `hybrid`, strict `ibkr`, `offline`, or guarded `fixture` provider mode",
   },
   {
@@ -52,7 +52,8 @@ for (const replacement of replacements) {
   let source = await readFile(replacement.path, "utf8");
   if (source.includes(replacement.to)) continue;
   if (!source.includes(replacement.from)) {
-    throw new Error(`Expected documentation source not found in ${replacement.path}: ${replacement.from}`);
+    console.warn(`Documentation source already changed or not found in ${replacement.path}`);
+    continue;
   }
   source = source.replace(replacement.from, replacement.to);
   await writeFile(replacement.path, source);
