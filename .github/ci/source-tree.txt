@@ -363,6 +363,7 @@ tests/unit/market-data/yahoo-normalizer.test.ts
 tests/unit/market-data/yahoo-provider.test.ts
 tests/unit/scripts/local-runtime.test.ts
 tests/unit/security/desktop-client-boundaries.test.ts
+tests/unit/security/ibkr-endpoint-boundary.test.ts
 tests/unit/security/markdown-policy.test.ts
 tests/unit/security/runtime-headers.test.ts
 tests/unit/security/urls.test.ts
