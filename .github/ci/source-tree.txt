@@ -5,6 +5,7 @@ docs/data-sources.md
 docs/database-schema.md
 docs/desktop-workspace.md
 docs/future-hosting.md
+docs/ibkr-local-setup.md
 docs/ibkr-yahoo-hybrid-data-strategy.md
 docs/initial_agents.md
 docs/initial_prompt.md
