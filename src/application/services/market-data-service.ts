@@ -29,10 +29,12 @@ import type {
   NormalizedChart,
   NormalizedDividendHistory,
   NormalizedFxQuote,
-  ProviderNewsItem,
-  ProviderFailure,
-  ProviderItemResult,
   NormalizedQuote,
+  ProviderFailure,
+  ProviderFallback,
+  ProviderItemResult,
+  ProviderName,
+  ProviderNewsItem,
 } from "@/domain/market-data/types";
 
 export type ProviderRequestFor<C extends MarketDataCapability> = Extract<
@@ -149,10 +151,25 @@ function deserialize(capability: MarketDataCapability, payload: unknown): unknow
   return new Map(payload as [string, ProviderItemResult<NormalizedQuote>][]);
 }
 
+function providerName(value: unknown): ProviderName | null {
+  return value === "YAHOO" || value === "IBKR" || value === "FIXTURE" ? value : null;
+}
+
+function providerFallback(value: unknown): ProviderFallback | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const attemptedProvider = providerName(record.attemptedProvider);
+  return attemptedProvider !== null && typeof record.reasonCode === "string"
+    ? { attemptedProvider, reasonCode: record.reasonCode.slice(0, 100) }
+    : null;
+}
+
 function dataSource(data: unknown): {
+  readonly provider: ProviderName | null;
   readonly label: string;
   readonly timestamp: string | null;
   readonly session: MarketSession;
+  readonly fallback: ProviderFallback | null;
 } {
   let candidate = data;
   if (data instanceof Map) {
@@ -169,9 +186,11 @@ function dataSource(data: unknown): {
       ? (candidate as Record<string, unknown>)
       : {};
   return {
+    provider: providerName(record.provider),
     label: typeof record.sourceLabel === "string" ? record.sourceLabel : "Provider data",
     session: typeof record.session === "string" ? (record.session as MarketSession) : "UNKNOWN",
     timestamp: typeof record.sourceTimestamp === "string" ? record.sourceTimestamp : null,
+    fallback: providerFallback(record.fallback),
   };
 }
 
@@ -197,7 +216,7 @@ function metadata(
     freshUntil: millisecondsToInstant(record?.freshUntilMs ?? null),
     lastFailure: record?.lastFailure ?? null,
     lastSuccessfulAt: millisecondsToInstant(record?.lastSuccessAtMs ?? null),
-    provider: record?.key.provider ?? "YAHOO",
+    provider: source.provider ?? record?.key.provider ?? "YAHOO",
     retrievedAt: millisecondsToInstant(record?.fetchedAtMs ?? null),
     revalidating,
     session: source.session,
@@ -205,6 +224,7 @@ function metadata(
     sourceTimestamp: source.timestamp,
     staleSince: millisecondsToInstant(record?.staleSinceMs ?? null),
     state,
+    fallback: source.fallback,
   };
 }
 
