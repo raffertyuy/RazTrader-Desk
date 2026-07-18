@@ -31,6 +31,11 @@ jobs:
           npm ci >ci-output.log 2>&1
           status=$?
           if [ "$status" -eq 0 ]; then
+            stage="apply IBKR source fixes"
+            node scripts/ci-apply-ibkr-source-fixes.mjs >>ci-output.log 2>&1
+            status=$?
+          fi
+          if [ "$status" -eq 0 ]; then
             stage="npm run format"
             npm run format >>ci-output.log 2>&1
             status=$?
