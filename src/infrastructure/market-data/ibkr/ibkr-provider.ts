@@ -110,7 +110,10 @@ function normalizedTicker(value: string): string {
   return value.toUpperCase().replaceAll(".", " ").replaceAll("-", " ").replace(/\s+/g, " ").trim();
 }
 
-function decimal(value: unknown, options: { readonly allowNegative?: boolean } = {}): string | null {
+function decimal(
+  value: unknown,
+  options: { readonly allowNegative?: boolean } = {},
+): string | null {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const source = String(value).trim();
   const match = source.match(/[-+]?\d[\d,]*(?:\.\d+)?/);
@@ -129,7 +132,8 @@ function volume(value: unknown): string | null {
   const source = String(value).trim().toUpperCase();
   const match = source.match(/(\d[\d,]*(?:\.\d+)?)\s*([KMB])?/);
   if (match === null) return null;
-  const multiplier = match[2] === "K" ? 1_000 : match[2] === "M" ? 1_000_000 : match[2] === "B" ? 1_000_000_000 : 1;
+  const multiplier =
+    match[2] === "K" ? 1_000 : match[2] === "M" ? 1_000_000 : match[2] === "B" ? 1_000_000_000 : 1;
   try {
     return new Decimal(match[1]!.replaceAll(",", "")).mul(multiplier).toFixed();
   } catch {
@@ -138,7 +142,12 @@ function volume(value: unknown): string | null {
 }
 
 function instant(value: unknown): string | null {
-  const raw = typeof value === "number" ? value : typeof value === "string" && /^\d+$/.test(value) ? Number(value) : NaN;
+  const raw =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && /^\d+$/.test(value)
+        ? Number(value)
+        : NaN;
   if (!Number.isFinite(raw) || raw < 0) return null;
   const milliseconds = raw < 10_000_000_000 ? raw * 1_000 : raw;
   const date = new Date(milliseconds);
@@ -202,7 +211,11 @@ function classifyFailure(error: unknown, context: ProviderRequestContext): Provi
 
 function unsupported(context: ProviderRequestContext, capability: string): never {
   throw new MarketDataProviderError(
-    failure("UNSUPPORTED_ASSET", context, `IBKR does not supply ${capability} for this RazTrader section.`),
+    failure(
+      "UNSUPPORTED_ASSET",
+      context,
+      `IBKR does not supply ${capability} for this RazTrader section.`,
+    ),
   );
 }
 
@@ -246,8 +259,12 @@ function requestIdentity(asset: ProviderAssetRef): {
   };
 }
 
-function sectionDetails(raw: Readonly<Record<string, unknown>>): readonly Readonly<Record<string, unknown>>[] {
-  return Array.isArray(raw.sections) ? raw.sections.flatMap((value) => (record(value) === null ? [] : [record(value)!])) : [];
+function sectionDetails(
+  raw: Readonly<Record<string, unknown>>,
+): readonly Readonly<Record<string, unknown>>[] {
+  return Array.isArray(raw.sections)
+    ? raw.sections.flatMap((value) => (record(value) === null ? [] : [record(value)!]))
+    : [];
 }
 
 function normalizeContractCandidates(
@@ -287,7 +304,8 @@ function normalizeContractCandidates(
         ? identity.desiredCurrency
         : identity.desiredCurrency);
     if (candidateCurrency !== identity.desiredCurrency) continue;
-    if (identity.desiredExchange !== null && !exchangeText.includes(identity.desiredExchange)) continue;
+    if (identity.desiredExchange !== null && !exchangeText.includes(identity.desiredExchange))
+      continue;
 
     const name =
       text(item.companyName) ??
@@ -544,7 +562,11 @@ export class IbkrMarketDataProvider implements MarketDataProvider {
     asset: ProviderAssetRef,
     context: ProviderRequestContext,
   ): Promise<ResolvedContract> {
-    if (asset.providerId !== undefined && asset.providerId !== null && CONID_PATTERN.test(asset.providerId)) {
+    if (
+      asset.providerId !== undefined &&
+      asset.providerId !== null &&
+      CONID_PATTERN.test(asset.providerId)
+    ) {
       const identity = requestIdentity(asset);
       return {
         conid: asset.providerId,
@@ -622,10 +644,7 @@ export class IbkrMarketDataProvider implements MarketDataProvider {
           ? `${query}.SI`
           : query;
     try {
-      const contract = await this.resolve(
-        { provider: "IBKR", providerSymbol },
-        context,
-      );
+      const contract = await this.resolve({ provider: "IBKR", providerSymbol }, context);
       return [
         {
           provider: "IBKR",
@@ -652,7 +671,8 @@ export class IbkrMarketDataProvider implements MarketDataProvider {
     context: ProviderRequestContext,
   ): Promise<ReadonlyMap<string, ProviderItemResult<NormalizedQuote>>> {
     const result = new Map<string, ProviderItemResult<NormalizedQuote>>();
-    const resolved: { readonly asset: ProviderAssetRef; readonly contract: ResolvedContract }[] = [];
+    const resolved: { readonly asset: ProviderAssetRef; readonly contract: ResolvedContract }[] =
+      [];
     for (const asset of assets.slice(0, 100)) {
       try {
         resolved.push({ asset, contract: await this.resolve(asset, context) });
