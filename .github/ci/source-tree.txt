@@ -295,6 +295,7 @@ tests/integration/ai/context-export.test.ts
 tests/integration/ai/sqlite-context-reader.test.ts
 tests/integration/api/asset-routes.test.ts
 tests/integration/api/backup-context-routes.test.ts
+tests/integration/api/ibkr-status-route.test.ts
 tests/integration/api/import-routes.test.ts
 tests/integration/api/security-boundaries.test.ts
 tests/integration/api/user-domain-routes.test.ts
