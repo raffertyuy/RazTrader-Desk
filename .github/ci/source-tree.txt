@@ -203,6 +203,7 @@ src/features/portfolio/use-position.ts
 src/features/preferences/settings-drawer.module.css
 src/features/preferences/settings-drawer.tsx
 src/features/preferences/theme-provider.tsx
+src/features/preferences/use-ibkr-diagnostics.ts
 src/features/preferences/use-preferences.ts
 src/features/research/analyst-earnings-panel.tsx
 src/features/research/asset-research-workspace.tsx
