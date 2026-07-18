@@ -2,40 +2,21 @@ import "server-only";
 
 import { request as httpsRequest } from "node:https";
 
+import type {
+  IbkrConnectionStatus,
+  IbkrGatewayPort,
+} from "@/application/ports/ibkr-gateway";
 import type { IbkrRuntimeConfig } from "@/lib/config/env";
 
-export const ibkrConnectionStates = [
-  "DISABLED",
-  "GATEWAY_UNREACHABLE",
-  "LOGIN_REQUIRED",
-  "AUTHENTICATED",
-  "COMPETING_SESSION",
-  "RATE_LIMITED",
-  "MAINTENANCE",
-  "UNKNOWN",
-] as const;
-
-export type IbkrConnectionState = (typeof ibkrConnectionStates)[number];
-
-export interface IbkrConnectionStatus {
-  readonly state: IbkrConnectionState;
-  readonly checkedAt: string;
-  readonly authenticated: boolean;
-  readonly gatewayOrigin: string;
-  readonly loginUrl: string | null;
-  readonly retryAfterSeconds: number | null;
-  readonly safeMessage: string;
-}
-
-interface GatewayResponse {
+export interface IbkrGatewayResponse {
   readonly status: number;
   readonly retryAfter: string | null;
   readonly body: unknown;
 }
 
 export interface IbkrGatewayTransport {
-  readAuthenticationStatus(signal: AbortSignal): Promise<GatewayResponse>;
-  keepAlive(signal: AbortSignal): Promise<GatewayResponse>;
+  readAuthenticationStatus(signal: AbortSignal): Promise<IbkrGatewayResponse>;
+  keepAlive(signal: AbortSignal): Promise<IbkrGatewayResponse>;
 }
 
 const MAX_RESPONSE_BYTES = 64 * 1_024;
@@ -76,7 +57,10 @@ function maintenanceMessage(message: string): boolean {
 class NodeIbkrGatewayTransport implements IbkrGatewayTransport {
   public constructor(private readonly config: IbkrRuntimeConfig) {}
 
-  private request(path: "/iserver/auth/status" | "/tickle", signal: AbortSignal): Promise<GatewayResponse> {
+  private request(
+    path: "/iserver/auth/status" | "/tickle",
+    signal: AbortSignal,
+  ): Promise<IbkrGatewayResponse> {
     const url = new URL(`${this.config.baseUrl}${path}`);
     if (url.origin !== this.config.origin) {
       throw new Error("IBKR_ORIGIN_MISMATCH");
@@ -92,10 +76,13 @@ class NodeIbkrGatewayTransport implements IbkrGatewayTransport {
           signal,
         },
         (response) => {
-          const location = response.headers.location;
-          if (response.statusCode !== undefined && response.statusCode >= 300 && response.statusCode < 400) {
+          if (
+            response.statusCode !== undefined &&
+            response.statusCode >= 300 &&
+            response.statusCode < 400
+          ) {
             response.resume();
-            reject(new Error(location === undefined ? "IBKR_REDIRECT_REJECTED" : "IBKR_REDIRECT_REJECTED"));
+            reject(new Error("IBKR_REDIRECT_REJECTED"));
             return;
           }
           const chunks: Buffer[] = [];
@@ -130,11 +117,11 @@ class NodeIbkrGatewayTransport implements IbkrGatewayTransport {
     });
   }
 
-  public readAuthenticationStatus(signal: AbortSignal): Promise<GatewayResponse> {
+  public readAuthenticationStatus(signal: AbortSignal): Promise<IbkrGatewayResponse> {
     return this.request("/iserver/auth/status", signal);
   }
 
-  public keepAlive(signal: AbortSignal): Promise<GatewayResponse> {
+  public keepAlive(signal: AbortSignal): Promise<IbkrGatewayResponse> {
     return this.request("/tickle", signal);
   }
 }
@@ -152,8 +139,9 @@ function publicStatus(
   };
 }
 
-export class IbkrGatewayClient {
+export class IbkrGatewayClient implements IbkrGatewayPort {
   private readonly transport: IbkrGatewayTransport;
+  private readonly now: () => Date;
 
   public constructor(
     private readonly config: IbkrRuntimeConfig,
@@ -163,9 +151,9 @@ export class IbkrGatewayClient {
     this.now = options.now ?? (() => new Date());
   }
 
-  private readonly now: () => Date;
-
-  public async getConnectionStatus(signal: AbortSignal = AbortSignal.timeout(5_000)): Promise<IbkrConnectionStatus> {
+  public async getConnectionStatus(
+    signal: AbortSignal = AbortSignal.timeout(5_000),
+  ): Promise<IbkrConnectionStatus> {
     const now = this.now();
     if (!this.config.enabled) {
       return publicStatus(
@@ -283,7 +271,9 @@ export class IbkrGatewayClient {
     }
   }
 
-  public async keepSessionAlive(signal: AbortSignal = AbortSignal.timeout(5_000)): Promise<boolean> {
+  public async keepSessionAlive(
+    signal: AbortSignal = AbortSignal.timeout(5_000),
+  ): Promise<boolean> {
     if (!this.config.enabled) return false;
     try {
       const response = await this.transport.keepAlive(signal);
