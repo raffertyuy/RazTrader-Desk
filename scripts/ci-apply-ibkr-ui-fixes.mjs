@@ -62,3 +62,4 @@ for (const replacement of replacements) {
 
 await writeFile(path, source);
 await import("./ci-apply-ibkr-doc-fixes.mjs");
+await import("./ci-fix-ibkr-test-lint.mjs");
