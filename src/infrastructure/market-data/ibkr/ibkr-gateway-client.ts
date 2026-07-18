@@ -1,9 +1,11 @@
-import "server-only";
-
 import { request as httpsRequest } from "node:https";
 
 import type { IbkrConnectionStatus, IbkrGatewayPort } from "@/application/ports/ibkr-gateway";
 import type { IbkrRuntimeConfig } from "@/lib/config/env";
+
+if (typeof window !== "undefined") {
+  throw new Error("The IBKR gateway client is server-only.");
+}
 
 export interface IbkrGatewayResponse {
   readonly status: number;
