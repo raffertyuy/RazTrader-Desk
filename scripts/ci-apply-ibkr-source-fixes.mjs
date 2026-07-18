@@ -50,9 +50,9 @@ const replacements = [
 
 for (const replacement of replacements) {
   const source = await readFile(replacement.path, "utf8");
-  if (source.includes(replacement.to)) continue;
   if (!source.includes(replacement.from)) {
+    if (source.includes(replacement.to)) continue;
     throw new Error(`Expected source not found in ${replacement.path}: ${replacement.from}`);
   }
-  await writeFile(replacement.path, source.replace(replacement.from, replacement.to));
+  await writeFile(replacement.path, source.replaceAll(replacement.from, replacement.to));
 }
