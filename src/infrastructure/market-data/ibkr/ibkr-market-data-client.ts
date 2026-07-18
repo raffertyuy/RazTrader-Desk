@@ -195,7 +195,13 @@ export class IbkrMarketDataClient {
     signal: AbortSignal,
   ): Promise<unknown> {
     const normalized = symbol.trim().toUpperCase();
-    if (!SYMBOL_PATTERN.test(normalized)) {
+    if (
+      !SYMBOL_PATTERN.test(normalized) ||
+      normalized.includes("..") ||
+      normalized.startsWith("/") ||
+      normalized.endsWith("/") ||
+      normalized.includes("//")
+    ) {
       throw new TypeError("The IBKR contract search symbol is invalid.");
     }
     return this.transport.searchContracts(normalized, securityType, signal);
