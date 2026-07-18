@@ -57,7 +57,7 @@ const capabilities: ProviderCapabilities = Object.freeze({
   guaranteesRealtime: false,
   maxQuoteBatchSize: 100,
   provider: "IBKR",
-  supportedCapabilities: ["SEARCH", "QUOTE", "CHART", "FX"],
+  supportedCapabilities: ["SEARCH", "QUOTE", "CHART", "FX"] as const,
   supportsAnalystTargets: false,
   supportsBatchQuotes: true,
   supportsDividends: false,

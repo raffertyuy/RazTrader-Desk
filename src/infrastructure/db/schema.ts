@@ -31,7 +31,7 @@ export const marketDataKinds = [
   "FX",
 ] as const;
 export const idempotencyStates = ["PENDING", "COMPLETED"] as const;
-export const marketProviders = ["YAHOO", "FIXTURE"] as const;
+export const marketProviders = ["YAHOO", "IBKR", "FIXTURE"] as const;
 
 function oneOf(column: AnySQLiteColumn, values: readonly string[]): SQL {
   const literals = values.map((value) => `'${value.replaceAll("'", "''")}'`).join(", ");

@@ -13,6 +13,7 @@ import type {
   ProviderAssetRef,
   ProviderFailure,
   ProviderItemResult,
+  ProviderName,
   ProviderNewsItem,
 } from "@/domain/market-data/types";
 import { AppError } from "@/lib/api/errors";
@@ -239,7 +240,11 @@ export function quoteSection(
 }
 
 function providerRef(asset: AssetRecord): ProviderAssetRef {
-  return { provider: asset.provider, providerSymbol: asset.providerSymbol };
+  return {
+    provider: asset.provider,
+    providerId: asset.providerId,
+    providerSymbol: asset.providerSymbol,
+  };
 }
 
 function periodForRange(
@@ -310,7 +315,7 @@ export class MarketWorkspaceService {
   }
 
   public async resolveAsset(input: {
-    readonly provider: "YAHOO" | "FIXTURE";
+    readonly provider: ProviderName;
     readonly providerSymbol: string;
     readonly displaySymbol: string;
     readonly marketHint?: "US" | "SG" | "FOREX";
@@ -352,7 +357,7 @@ export class MarketWorkspaceService {
       exchangeName: candidate.exchangeName,
       exchangeTimezone: candidate.exchangeTimezone,
       nativeCurrency: candidate.currency,
-      providerId: null,
+      providerId: candidate.providerId ?? null,
       metadataSource: "PROVIDER",
       enrichmentStatus: "RESOLVED",
       enrichmentErrorCode: null,
