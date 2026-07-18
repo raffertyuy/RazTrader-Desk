@@ -1,7 +1,7 @@
 # IBKR Hybrid CI — FAIL
 
-- Commit tested: `f715257249f9db9cfb2d98f2fb24eb13e7cfd7c1`
-- Last stage: `apply IBKR source fixes`
+- Commit tested: `abe87532b4dcc6b55e5ee40bea38ab801fc34074`
+- Last stage: `apply IBKR source and UI fixes`
 - Node: `v24.18.0`
 
 ```text
