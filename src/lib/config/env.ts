@@ -1,5 +1,5 @@
-import { isAbsolute, resolve } from "node:path";
 import { isIP } from "node:net";
+import { isAbsolute, resolve } from "node:path";
 
 import { z } from "zod";
 
@@ -10,6 +10,7 @@ const rawEnvironmentSchema = z.object({
   RAZ_ENABLE_TEST_FIXTURES: z.enum(["true", "false"]).optional(),
   RAZ_IBKR_BASE_URL: z.string().trim().min(1).optional(),
   RAZ_IBKR_TLS_MODE: z.enum(["strict", "local-self-signed"]).optional(),
+  RAZ_LAN_MODE: z.enum(["true", "false"]).optional(),
 });
 
 export type MarketDataMode = "yahoo" | "hybrid" | "ibkr" | "offline" | "fixture";
@@ -30,6 +31,7 @@ export interface RuntimeConfig {
   readonly marketDataMode: MarketDataMode;
   readonly fixtureData: boolean;
   readonly providerLabel: string;
+  readonly lanMode: boolean;
   readonly ibkr: IbkrRuntimeConfig;
 }
 
@@ -134,6 +136,7 @@ export function loadConfig(
   const databasePath = resolveDatabasePath(databaseUrl, cwd);
   const marketDataMode = parsed.data.RAZ_MARKET_DATA_MODE ?? "yahoo";
   const fixtureData = marketDataMode === "fixture";
+  const lanMode = parsed.data.RAZ_LAN_MODE === "true";
 
   if (fixtureData && parsed.data.RAZ_ENABLE_TEST_FIXTURES !== "true") {
     throw new ConfigError(
@@ -141,7 +144,7 @@ export function loadConfig(
     );
   }
 
-  const ibkrEnabled = marketDataMode === "hybrid" || marketDataMode === "ibkr";
+  const ibkrRequested = marketDataMode === "hybrid" || marketDataMode === "ibkr";
   const ibkrUrl = parseIbkrBaseUrl(
     parsed.data.RAZ_IBKR_BASE_URL ?? "https://127.0.0.1:5000/v1/api",
   );
@@ -154,8 +157,9 @@ export function loadConfig(
     marketDataMode,
     fixtureData,
     providerLabel: providerLabel(marketDataMode),
+    lanMode,
     ibkr: {
-      enabled: ibkrEnabled,
+      enabled: ibkrRequested && !lanMode,
       baseUrl: ibkrUrl.toString().replace(/\/$/, ""),
       origin: ibkrUrl.origin,
       loginUrl: `${ibkrUrl.origin}/`,
@@ -169,6 +173,7 @@ export function publicConfigDiagnostics(config: RuntimeConfig): Readonly<Record<
     marketDataMode: config.marketDataMode,
     fixtureData: config.fixtureData,
     providerLabel: config.providerLabel,
+    lanMode: config.lanMode,
     dataDirectoryConfigured: true,
     databaseConfigured: true,
     ibkr: {
