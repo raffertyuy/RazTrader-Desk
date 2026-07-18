@@ -38,6 +38,7 @@
     "test:e2e": "tsx scripts/run-playwright.ts e2e",
     "test:runtime": "tsx scripts/run-playwright.ts runtime",
     "test:provider:live": "tsx scripts/run-live-provider.ts",
+    "test:provider:ibkr-live": "tsx scripts/run-live-ibkr-provider.ts",
     "verify": "tsx scripts/verify.ts",
     "predb:migrate": "tsx scripts/require-runtime.ts",
     "db:migrate": "tsx scripts/migrate.ts",
