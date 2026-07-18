@@ -117,3 +117,58 @@ export function versionFromInstant(value: string): number {
   }
   return timestamp + 1;
 }
+
+export function nextWriteInstant(now: Date, current: string): string {
+  const currentMs = Date.parse(current);
+  const nowMs = now.getTime();
+  if (!Number.isSafeInteger(currentMs) || !Number.isSafeInteger(nowMs)) {
+    throw new TypeError("Optimistic writes require valid timestamps.");
+  }
+  return new Date(Math.max(nowMs, currentMs + 1)).toISOString();
+}
+
+export function toAssetDto(asset: AssetRecordLike): AssetDto {
+  return {
+    id: asset.id,
+    provider: asset.provider,
+    providerSymbol: asset.providerSymbol,
+    displaySymbol: asset.displaySymbol,
+    name: asset.name,
+    assetType: asset.assetType,
+    exchangeCode: asset.exchangeCode,
+    exchangeName: asset.exchangeName,
+    exchangeTimezone: asset.exchangeTimezone,
+    nativeCurrency: asset.nativeCurrency,
+    enrichmentStatus: asset.enrichmentStatus,
+    createdAt: asset.createdAt,
+    updatedAt: asset.updatedAt,
+    version: versionFromInstant(asset.updatedAt),
+  };
+}
+
+export function unavailableQuote(asset: AssetRecordLike): MarketQuoteSectionDto {
+  const sourceLabel =
+    asset.provider === "YAHOO"
+      ? "Yahoo Finance"
+      : asset.provider === "IBKR"
+        ? "Interactive Brokers"
+        : "Deterministic fixture";
+  return {
+    data: null,
+    cache: {
+      provider: asset.provider,
+      sourceLabel,
+      sourceTimestamp: null,
+      retrievedAt: null,
+      lastSuccessfulAt: null,
+      freshUntil: null,
+      staleSince: null,
+      state: "UNAVAILABLE",
+      session: "UNKNOWN",
+      ageSeconds: null,
+      revalidating: false,
+      lastError: null,
+      fallback: null,
+    },
+  };
+}
