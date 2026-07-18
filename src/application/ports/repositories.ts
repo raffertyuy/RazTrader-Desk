@@ -1,4 +1,5 @@
 import type { LedgerEvent, LedgerProjection } from "@/domain/accounting/ledger-projector";
+import type { ProviderName } from "@/domain/market-data/types";
 import type { PersonalTarget, PersonalTargetInput } from "@/domain/planning/personal-target";
 import type { PositionThesis, ThesisInput } from "@/domain/planning/thesis";
 
@@ -14,7 +15,7 @@ export interface AssetRecord {
   readonly exchangeName: string | null;
   readonly exchangeTimezone: string | null;
   readonly nativeCurrency: string;
-  readonly provider: "YAHOO" | "FIXTURE";
+  readonly provider: ProviderName;
   readonly providerId: string | null;
   readonly metadataSource: "USER" | "INFERRED" | "PROVIDER";
   readonly enrichmentStatus: "PENDING" | "RESOLVED" | "FAILED";
