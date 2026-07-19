@@ -636,6 +636,16 @@ export async function expectNoHorizontalOverflow(page: Page, label: string): Pro
       .slice(0, 12),
   }));
   const diagnostic = `${label}: horizontal dimensions\n${JSON.stringify(dimensions, null, 2)}`;
-  expect(dimensions.documentWidth, diagnostic).toBeLessThanOrEqual(dimensions.viewport + 1);
+  expect(dimensions.rootClientWidth, diagnostic).toBeLessThanOrEqual(dimensions.viewport + 1);
+  expect(dimensions.bodyClientWidth, diagnostic).toBeLessThanOrEqual(dimensions.viewport + 1);
   expect(dimensions.bodyWidth, diagnostic).toBeLessThanOrEqual(dimensions.viewport + 1);
+  expect(dimensions.shell, diagnostic).not.toBeNull();
+  if (dimensions.shell !== null) {
+    expect(dimensions.shell.left, diagnostic).toBeGreaterThanOrEqual(-1);
+    expect(dimensions.shell.right, diagnostic).toBeLessThanOrEqual(dimensions.viewport + 1);
+    expect(dimensions.shell.width, diagnostic).toBeLessThanOrEqual(dimensions.viewport + 1);
+    expect(dimensions.shell.scrollWidth, diagnostic).toBeLessThanOrEqual(
+      dimensions.shell.clientWidth + 1,
+    );
+  }
 }
