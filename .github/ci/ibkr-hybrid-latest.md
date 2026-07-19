@@ -38,9 +38,9 @@ https://nextjs.org/telemetry
   Finished TypeScript in 10.2s ...
   Collecting page data using 1 worker ...
   Generating static pages using 1 worker (0/16) ...
-  Generating static pages using 1 worker (4/16) 
-  Generating static pages using 1 worker (8/16) 
-  Generating static pages using 1 worker (12/16) 
+  Generating static pages using 1 worker (4/16)
+  Generating static pages using 1 worker (8/16)
+  Generating static pages using 1 worker (12/16)
 ✓ Generating static pages using 1 worker (16/16) in 211ms
   Finalizing page optimization ...
 
@@ -154,9 +154,9 @@ Database migrations completed successfully.
   Finished TypeScript in 10.8s ...
   Collecting page data using 1 worker ...
   Generating static pages using 1 worker (0/16) ...
-  Generating static pages using 1 worker (4/16) 
-  Generating static pages using 1 worker (8/16) 
-  Generating static pages using 1 worker (12/16) 
+  Generating static pages using 1 worker (4/16)
+  Generating static pages using 1 worker (8/16)
+  Generating static pages using 1 worker (12/16)
 ✓ Generating static pages using 1 worker (16/16) in 177ms
   Finalizing page optimization ...
 
@@ -222,7 +222,7 @@ Running 15 tests using 1 worker
   ✓  17 [desktop-chromium] › tests/e2e/watchlist.spec.ts:37:1 › the desktop Watchlist keeps both groups visible while selection and membership change in place (3.2s)
 
 
-  1) [desktop-chromium] › tests/e2e/multi-currency-portfolio.spec.ts:78:1 › the routed Portfolio keeps native authority and discloses complete sourced FX 
+  1) [desktop-chromium] › tests/e2e/multi-currency-portfolio.spec.ts:78:1 › the routed Portfolio keeps native authority and discloses complete sourced FX
 
     Error: Portfolio Overview workspace: document width
 
@@ -292,7 +292,7 @@ Running 15 tests using 1 worker
     Error Context: test-results/multi-currency-portfolio-t-95286-scloses-complete-sourced-FX-desktop-chromium-retry2/error-context.md
 
   1 failed
-    [desktop-chromium] › tests/e2e/multi-currency-portfolio.spec.ts:78:1 › the routed Portfolio keeps native authority and discloses complete sourced FX 
+    [desktop-chromium] › tests/e2e/multi-currency-portfolio.spec.ts:78:1 › the routed Portfolio keeps native authority and discloses complete sourced FX
   14 passed (27.4s)
 /home/runner/work/RazTrader-Desk/RazTrader-Desk/scripts/run-playwright.ts:87
     throw new Error(
