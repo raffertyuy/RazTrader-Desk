@@ -15,6 +15,10 @@ import { AssetDetailService } from "@/application/services/asset-detail-service"
 import { ConvertedPortfolioService } from "@/application/services/converted-portfolio-service";
 import { FxService } from "@/application/services/fx-service";
 import {
+  IbkrDiagnosticsService,
+  setDefaultIbkrDiagnosticsService,
+} from "@/application/services/ibkr-diagnostics-service";
+import {
   ImportConfirmationService,
   setDefaultImportConfirmationService,
 } from "@/application/services/import-confirmation-service";
@@ -23,8 +27,12 @@ import {
   setDefaultImportPreviewService,
 } from "@/application/services/import-preview-service";
 import { LedgerService, setDefaultLedgerService } from "@/application/services/ledger-service";
-import { MarketDataService } from "@/application/services/market-data-service";
+import {
+  MarketDataService,
+  type MarketDataExecutor,
+} from "@/application/services/market-data-service";
 import { MarketWorkspaceService } from "@/application/services/market-workspace-service";
+import { RoutedMarketDataService } from "@/application/services/routed-market-data-service";
 import {
   PlanningService,
   setDefaultPlanningService,
@@ -40,6 +48,7 @@ import {
 import {
   setDefaultWatchlistRefreshService,
   setDefaultWatchlistService,
+  type WatchlistRefreshPort,
   WatchlistService,
 } from "@/application/services/watchlist-service";
 import { loadConfig, type RuntimeConfig } from "@/lib/config/env";
@@ -51,6 +60,10 @@ import { MarketCacheRepository } from "./cache/market-cache-repository";
 import { getProcessDatabaseClient, type DatabaseClient } from "./db/client";
 import { OnlineSafetyBackup } from "./db/online-backup";
 import { FixtureMarketDataProvider } from "./market-data/fixtures/fixture-provider";
+import { IbkrGatewayClient } from "./market-data/ibkr/ibkr-gateway-client";
+import { IbkrMarketDataClient } from "./market-data/ibkr/ibkr-market-data-client";
+import { IbkrMarketDataProvider } from "./market-data/ibkr/ibkr-provider";
+import { IbkrRequestGovernor } from "./market-data/ibkr/ibkr-request-governor";
 import { OfflineMarketDataProvider } from "./market-data/offline-provider";
 import { SqliteQuoteReader } from "./market-data/sqlite-quote-reader";
 import { YahooMarketDataProvider } from "./market-data/yahoo/yahoo-provider";
@@ -60,6 +73,7 @@ import { IdempotencyRepository } from "./repositories/idempotency-repository";
 import { ImportRepository } from "./repositories/import-repository";
 import { LedgerRepository } from "./repositories/ledger-repository";
 import { PlanningRepository } from "./repositories/planning-repository";
+import { ProviderBindingRepository } from "./repositories/provider-binding-repository";
 import { PreferencesRepository } from "./repositories/preferences-repository";
 import { WatchlistRepository } from "./repositories/watchlist-repository";
 
@@ -70,7 +84,7 @@ export interface CompositionRoot {
   readonly marketCache: MarketCacheRepository;
   readonly assets: AssetRepository;
   readonly watchlist: WatchlistRepository;
-  readonly marketData: MarketDataService;
+  readonly marketData: MarketDataExecutor;
   readonly assetDetail: AssetDetailService;
   readonly marketWorkspace: MarketWorkspaceService;
   readonly quoteReader: SqliteQuoteReader;
@@ -81,6 +95,7 @@ export interface CompositionRoot {
   readonly importRepository: ImportRepository;
   readonly backupRepository: BackupRepository;
   readonly watchlistService: WatchlistService;
+  readonly watchlistRefreshService: WatchlistRefreshPort;
   readonly portfolioService: PortfolioService;
   readonly convertedPortfolioService: ConvertedPortfolioService;
   readonly fxService: FxService;
@@ -91,13 +106,20 @@ export interface CompositionRoot {
   readonly importConfirmationService: ImportConfirmationService;
   readonly backupService: BackupService;
   readonly aiContextService: AiContextService;
+  readonly ibkrDiagnosticsService: IbkrDiagnosticsService;
 }
 
 if (typeof window !== "undefined") {
   throw new Error("The application composition root is server-only.");
 }
 
-function selectProvider(config: RuntimeConfig): MarketDataProvider {
+function selectProvider(
+  config: RuntimeConfig,
+  providers: {
+    readonly yahoo: YahooMarketDataProvider;
+    readonly ibkr: IbkrMarketDataProvider;
+  },
+): MarketDataProvider {
   switch (config.marketDataMode) {
     case "fixture":
       return new FixtureMarketDataProvider(recordedFixtureDataset, {
@@ -105,26 +127,75 @@ function selectProvider(config: RuntimeConfig): MarketDataProvider {
       });
     case "offline":
       return new OfflineMarketDataProvider();
+    case "ibkr":
+      return config.ibkr.enabled ? providers.ibkr : new OfflineMarketDataProvider("IBKR");
+    case "hybrid":
+      return config.ibkr.enabled ? providers.ibkr : providers.yahoo;
     case "yahoo":
-      return new YahooMarketDataProvider();
+      return providers.yahoo;
   }
 }
 
 function createCompositionRoot(): CompositionRoot {
   const config = loadConfig();
   const database = getProcessDatabaseClient({ databaseUrl: config.databaseUrl });
-  const provider = selectProvider(config);
+  const ibkrRequestGovernor = new IbkrRequestGovernor();
+  const gatewayClient = new IbkrGatewayClient(config.ibkr, {
+    governor: ibkrRequestGovernor,
+  });
+  const providerBindings = new ProviderBindingRepository(database);
+  const yahooProvider = new YahooMarketDataProvider();
+  const ibkrProvider = new IbkrMarketDataProvider({
+    client: new IbkrMarketDataClient(config.ibkr, {
+      governor: ibkrRequestGovernor,
+    }),
+    bindings: providerBindings,
+  });
+  const provider = selectProvider(config, {
+    yahoo: yahooProvider,
+    ibkr: ibkrProvider,
+  });
   const marketCache = new MarketCacheRepository(database);
   const assets = new AssetRepository(database);
   const watchlist = new WatchlistRepository(database);
-  const marketData = new MarketDataService({ cache: marketCache, provider });
+  const yahooMarketData = new MarketDataService({
+    cache: marketCache,
+    provider: yahooProvider,
+  });
+  const ibkrMarketData = new MarketDataService({
+    cache: marketCache,
+    provider: ibkrProvider,
+  });
+  let marketData: MarketDataExecutor;
+  switch (config.marketDataMode) {
+    case "yahoo":
+      marketData = yahooMarketData;
+      break;
+    case "hybrid":
+      marketData = config.ibkr.enabled
+        ? new RoutedMarketDataService({
+            ibkr: ibkrMarketData,
+            yahoo: yahooMarketData,
+          })
+        : yahooMarketData;
+      break;
+    case "ibkr":
+      marketData = config.ibkr.enabled
+        ? ibkrMarketData
+        : new MarketDataService({ cache: marketCache, provider });
+      break;
+    case "fixture":
+    case "offline":
+      marketData = new MarketDataService({ cache: marketCache, provider });
+      break;
+  }
   const assetDetail = new AssetDetailService(marketData);
   const marketWorkspace = new MarketWorkspaceService({
     assetDetail,
     assets,
     marketData,
   });
-  const quoteReader = new SqliteQuoteReader(database);
+  const quoteReader = new SqliteQuoteReader(database, Date.now, config.marketDataMode);
   const ledgerRepository = new LedgerRepository(database);
   const preferencesRepository = new PreferencesRepository(database);
   preferencesRepository.initializeDefaultTimezone(config.defaultTimezone);
@@ -184,11 +255,18 @@ function createCompositionRoot(): CompositionRoot {
       watchlist,
     }),
   });
-
-  setDefaultWatchlistService(watchlistService);
-  setDefaultWatchlistRefreshService({
+  const ibkrDiagnosticsService = new IbkrDiagnosticsService({
+    client: gatewayClient,
+    marketDataMode: config.marketDataMode,
+  });
+  const watchlistRefreshService: WatchlistRefreshPort = {
     async refresh(visibleAssetIds) {
-      const requested = visibleAssetIds ?? watchlist.list().map((entry) => entry.assetId);
+      const membership = watchlist.list();
+      const memberIds = new Set(membership.map((entry) => entry.assetId));
+      const requested =
+        visibleAssetIds === null
+          ? membership.map((entry) => entry.assetId)
+          : visibleAssetIds.filter((assetId) => memberIds.has(assetId));
       const outcomes = await Promise.all(
         requested.map(async (assetId) => {
           await marketWorkspace.enrichAsset(assetId);
@@ -197,15 +275,7 @@ function createCompositionRoot(): CompositionRoot {
       );
       return { outcomes: outcomes.flat() };
     },
-  });
-  setDefaultPortfolioService(convertedPortfolioService);
-  setDefaultLedgerService(ledgerService);
-  setDefaultPreferencesService(preferencesService);
-  setDefaultPlanningService(planningService);
-  setDefaultImportPreviewService(importPreviewService);
-  setDefaultImportConfirmationService(importConfirmationService);
-  setDefaultBackupService(backupService);
-  setDefaultAiContextService(aiContextService);
+  };
   return {
     config,
     database,
@@ -224,6 +294,7 @@ function createCompositionRoot(): CompositionRoot {
     importRepository,
     backupRepository,
     watchlistService,
+    watchlistRefreshService,
     portfolioService,
     convertedPortfolioService,
     fxService,
@@ -234,7 +305,22 @@ function createCompositionRoot(): CompositionRoot {
     importConfirmationService,
     backupService,
     aiContextService,
+    ibkrDiagnosticsService,
   };
+}
+
+function registerDefaultServices(root: CompositionRoot): void {
+  setDefaultWatchlistService(root.watchlistService);
+  setDefaultWatchlistRefreshService(root.watchlistRefreshService);
+  setDefaultPortfolioService(root.convertedPortfolioService);
+  setDefaultLedgerService(root.ledgerService);
+  setDefaultPreferencesService(root.preferencesService);
+  setDefaultPlanningService(root.planningService);
+  setDefaultImportPreviewService(root.importPreviewService);
+  setDefaultImportConfirmationService(root.importConfirmationService);
+  setDefaultBackupService(root.backupService);
+  setDefaultAiContextService(root.aiContextService);
+  setDefaultIbkrDiagnosticsService(root.ibkrDiagnosticsService);
 }
 
 const rootSymbol = Symbol.for("raz-trader.composition-root");
@@ -244,5 +330,7 @@ const globalComposition = globalThis as typeof globalThis & {
 
 export function getCompositionRoot(): CompositionRoot {
   globalComposition[rootSymbol] ??= createCompositionRoot();
-  return globalComposition[rootSymbol];
+  const root = globalComposition[rootSymbol];
+  registerDefaultServices(root);
+  return root;
 }

@@ -16,7 +16,7 @@ const nullableSignedDecimalSchema = signedDecimalStringSchema.nullable();
 export const aiFreshnessSchema = z
   .object({
     status: z.enum(["FRESH", "DELAYED", "CACHED", "STALE", "UNAVAILABLE"]),
-    provider: z.enum(["YAHOO", "FIXTURE"]),
+    provider: z.enum(["YAHOO", "IBKR", "FIXTURE"]),
     sourceAt: nullableInstantSchema.optional(),
     fetchedAt: nullableInstantSchema,
     lastSuccessAt: nullableInstantSchema,

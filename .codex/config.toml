@@ -1,0 +1,13 @@
+# Codex project configuration.
+#
+# Mirrors the MCP servers declared in the repo-root .mcp.json (read by Claude
+# Code, Copilot CLI, and VS Code) so Codex sees the same tooling. Codex reads
+# MCP servers from its config.toml; depending on your Codex version you may need
+# to point CODEX_HOME at this directory or merge this block into ~/.codex/config.toml.
+#
+# Instructions live in AGENTS.md (read natively by Codex); skills live in
+# .agents/skills/ (the tool-agnostic canonical location).
+
+[mcp_servers.playwright]
+command = "npx"
+args = ["@playwright/mcp@latest"]

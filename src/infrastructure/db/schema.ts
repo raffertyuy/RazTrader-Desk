@@ -31,7 +31,10 @@ export const marketDataKinds = [
   "FX",
 ] as const;
 export const idempotencyStates = ["PENDING", "COMPLETED"] as const;
-export const marketProviders = ["YAHOO", "FIXTURE"] as const;
+export const marketProviders = ["YAHOO", "IBKR", "FIXTURE"] as const;
+export const canonicalAssetProviders = ["YAHOO", "FIXTURE"] as const;
+export const providerBindingStatuses = ["RESOLVED", "AMBIGUOUS", "FAILED", "DISABLED"] as const;
+export const providerIdentityConfidences = ["CONFIRMED", "PARTIAL"] as const;
 
 function oneOf(column: AnySQLiteColumn, values: readonly string[]): SQL {
   const literals = values.map((value) => `'${value.replaceAll("'", "''")}'`).join(", ");
@@ -104,7 +107,7 @@ export const assets = sqliteTable(
     exchangeName: text("exchange_name"),
     exchangeTimezone: text("exchange_timezone"),
     nativeCurrency: text("native_currency").notNull(),
-    provider: text("provider", { enum: marketProviders }).notNull(),
+    provider: text("provider", { enum: canonicalAssetProviders }).notNull(),
     providerId: text("provider_id"),
     metadataSource: text("metadata_source", { enum: metadataSources }).notNull(),
     enrichmentStatus: text("enrichment_status", { enum: enrichmentStatuses }).notNull(),
@@ -130,7 +133,7 @@ export const assets = sqliteTable(
     check("assets_exchange_name_check", nullableBounded(table.exchangeName, 128)),
     check("assets_exchange_timezone_check", nullableBounded(table.exchangeTimezone, 64, false)),
     check("assets_currency_check", currencyCode(table.nativeCurrency)),
-    check("assets_provider_check", oneOf(table.provider, marketProviders)),
+    check("assets_provider_check", oneOf(table.provider, canonicalAssetProviders)),
     check("assets_provider_id_check", nullableBounded(table.providerId, 128)),
     check("assets_metadata_source_check", oneOf(table.metadataSource, metadataSources)),
     check("assets_enrichment_status_check", oneOf(table.enrichmentStatus, enrichmentStatuses)),
@@ -142,6 +145,70 @@ export const assets = sqliteTable(
   ],
 );
 
+export const assetProviderBindings = sqliteTable(
+  "asset_provider_bindings",
+  {
+    id: text("id").primaryKey(),
+    assetId: text("asset_id")
+      .notNull()
+      .references(() => assets.id, { onDelete: "cascade" }),
+    provider: text("provider", { enum: marketProviders }).notNull(),
+    providerSymbol: text("provider_symbol").notNull(),
+    providerExternalId: text("provider_external_id"),
+    exchangeCode: text("exchange_code"),
+    currency: text("currency").notNull(),
+    status: text("status", { enum: providerBindingStatuses }).notNull(),
+    identityConfidence: text("identity_confidence", {
+      enum: providerIdentityConfidences,
+    }).notNull(),
+    lastValidatedAtMs: integer("last_validated_at_ms"),
+    lastFailureCode: text("last_failure_code"),
+    createdAtMs: integer("created_at_ms").notNull(),
+    updatedAtMs: integer("updated_at_ms").notNull(),
+  },
+  (table) => [
+    uniqueIndex("asset_provider_bindings_asset_provider_unique").on(table.assetId, table.provider),
+    uniqueIndex("asset_provider_bindings_external_unique").on(
+      table.provider,
+      table.providerExternalId,
+    ),
+    index("asset_provider_bindings_symbol_idx").on(
+      table.provider,
+      table.providerSymbol,
+      table.exchangeCode,
+      table.currency,
+    ),
+    check("asset_provider_bindings_id_uuid_check", canonicalUuid(table.id)),
+    check("asset_provider_bindings_provider_check", oneOf(table.provider, marketProviders)),
+    check(
+      "asset_provider_bindings_symbol_check",
+      sql`${bounded(table.providerSymbol, 32, false)}
+        AND ${table.providerSymbol} = upper(${table.providerSymbol})
+        AND ${table.providerSymbol} NOT GLOB '*[^A-Z0-9.^=_ -]*'`,
+    ),
+    check(
+      "asset_provider_bindings_external_id_check",
+      nullableBounded(table.providerExternalId, 128, false),
+    ),
+    check("asset_provider_bindings_exchange_check", nullableBounded(table.exchangeCode, 32, false)),
+    check("asset_provider_bindings_currency_check", currencyCode(table.currency)),
+    check("asset_provider_bindings_status_check", oneOf(table.status, providerBindingStatuses)),
+    check(
+      "asset_provider_bindings_confidence_check",
+      oneOf(table.identityConfidence, providerIdentityConfidences),
+    ),
+    check(
+      "asset_provider_bindings_failure_check",
+      nullableBounded(table.lastFailureCode, 100, false),
+    ),
+    check(
+      "asset_provider_bindings_timestamps_check",
+      sql`${table.createdAtMs} >= 0
+        AND ${table.updatedAtMs} >= ${table.createdAtMs}
+        AND (${table.lastValidatedAtMs} IS NULL OR ${table.lastValidatedAtMs} >= 0)`,
+    ),
+  ],
+);
 export const importBatches = sqliteTable(
   "import_batches",
   {

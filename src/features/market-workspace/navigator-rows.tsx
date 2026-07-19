@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { ChangeValue } from "@/features/market-data/change-value";
 import { MoneyValue } from "@/features/market-data/money-value";
+import { provenanceFromCache } from "@/features/market-data/provenance";
 import type {
   BaseCurrencyAggregateDto,
   CurrentPositionDto,
@@ -29,7 +30,12 @@ function QuoteEvidence({ cache }: Readonly<{ cache: CacheMetadataDto }>) {
   const session = sentenceCase(cache.session);
   const activity = cache.revalidating ? "Refreshing" : null;
   const issue = cache.lastError === null ? null : "Provider issue";
-  const label = [source, freshness, session, activity, issue].filter(Boolean).join(" · ");
+  const fallbackReason = provenanceFromCache(cache).fallbackReason;
+  const fallback =
+    fallbackReason === null || fallbackReason === undefined
+      ? null
+      : `Yahoo fallback · ${fallbackReason}`;
+  const label = [source, freshness, session, activity, issue, fallback].filter(Boolean).join(" · ");
 
   return (
     <span

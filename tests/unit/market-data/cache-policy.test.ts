@@ -118,6 +118,119 @@ describe("market-data cache policy", () => {
     expect([...cache.records.values()][0]).toMatchObject({ payload: expect.any(Array) });
   });
 
+  it("preserves a stale quote when a provider returns only per-symbol failures", async () => {
+    const { advance, cache, provider, service } = harness();
+    const first = await service.execute(quoteRequest, { ttlMs: 1 });
+    advance(2);
+    vi.spyOn(provider, "getQuotes").mockResolvedValue(
+      new Map([
+        [
+          "AAPL",
+          {
+            ok: false,
+            failure: {
+              code: "NETWORK",
+              occurredAt: "2026-07-14T00:00:00.002Z",
+              provider: "FIXTURE",
+              retryable: true,
+              retryAfterSeconds: null,
+              safeMessage: "The fixture provider is temporarily unavailable.",
+            },
+          },
+        ],
+      ]),
+    );
+
+    const stale = await service.execute(quoteRequest, { allowStale: true, ttlMs: 1 });
+    expect(stale.data).toEqual(first.data);
+    expect(stale.cache).toMatchObject({
+      lastFailure: { code: "NETWORK", provider: "FIXTURE" },
+      state: "STALE",
+    });
+    expect([...cache.records.values()][0]?.payload).toEqual(
+      expect.arrayContaining([
+        expect.arrayContaining(["AAPL", expect.objectContaining({ ok: true })]),
+      ]),
+    );
+  });
+
+  it("refuses to cache data labelled as a different provider", async () => {
+    const { cache, provider, service } = harness();
+    const fixtureQuote = recordedFixtureDataset.quotes.AAPL;
+    if (fixtureQuote === undefined) throw new Error("The AAPL fixture quote is required.");
+    vi.spyOn(provider, "getQuotes").mockResolvedValue(
+      new Map([
+        [
+          "AAPL",
+          {
+            ok: true,
+            value: {
+              ...fixtureQuote,
+              provider: "YAHOO",
+            },
+          },
+        ],
+      ]),
+    );
+
+    const result = await service.execute(quoteRequest);
+    expect(result).toMatchObject({
+      cache: { lastFailure: { code: "UNKNOWN", provider: "FIXTURE" }, state: "UNAVAILABLE" },
+      data: null,
+    });
+    expect([...cache.records.values()][0]?.payload).toBeNull();
+  });
+
+  it("deletes a fresh cache payload labelled as a different provider instead of returning it", async () => {
+    const now = Date.parse("2026-07-14T00:00:00.000Z");
+    const { cache, provider, service } = harness(now);
+    const fixtureQuote = recordedFixtureDataset.quotes.AAPL;
+    if (fixtureQuote === undefined) throw new Error("The AAPL fixture quote is required.");
+    const key = createMarketDataCacheKey({
+      canonicalSymbol: "AAPL",
+      kind: "QUOTE",
+      provider: "FIXTURE",
+      request: { assets: quoteRequest.assets },
+      schemaVersion: 1,
+    });
+    await cache.putSuccess({
+      fetchedAtMs: now,
+      freshUntilMs: now + 60_000,
+      key,
+      payload: [
+        [
+          "AAPL",
+          {
+            ok: true,
+            value: {
+              ...fixtureQuote,
+              provider: "YAHOO",
+            },
+          },
+        ],
+      ],
+    });
+    const spy = vi.spyOn(provider, "getQuotes").mockRejectedValue(
+      new MarketDataProviderError({
+        code: "NO_DATA",
+        occurredAt: "2026-07-14T00:00:00.000Z",
+        provider: "FIXTURE",
+        retryable: false,
+        retryAfterSeconds: null,
+        safeMessage: "The fixture provider has no quote.",
+      }),
+    );
+
+    const result = await service.execute(quoteRequest);
+
+    expect(result).toMatchObject({
+      cache: { lastFailure: { code: "NO_DATA", provider: "FIXTURE" }, state: "UNAVAILABLE" },
+      data: null,
+    });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(cache.records.get(key.cacheKey)?.payload).toBeNull();
+  });
+
   it("applies failure cooldown and does not replay provider attempts", async () => {
     const { provider, service } = harness();
     const failure = new MarketDataProviderError({

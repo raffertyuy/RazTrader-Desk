@@ -50,6 +50,8 @@ npm run format:check
 npm run lint
 npm run typecheck
 npm test
+npm run db:check
+npm audit --audit-level=high
 npm run test:runtime
 npm run test:e2e
 git diff --check
@@ -58,15 +60,15 @@ git diff --check
 The runtime command owns the isolated development/Turbopack CSP and request-security flow. The
 E2E command owns the one production build plus the isolated production Chromium journeys. Do not
 also run `npm run verify` or `npm run build` on the unchanged candidate, because either would
-duplicate that build. Run a database gate when schema/migrations change and a dependency audit
-when dependencies or the lockfile change and for an applicable release/security review; neither
-is evidence for the schema- and dependency-neutral market-workspace layout.
+duplicate that build. The database and dependency-security gates are required for this release
+because the IBKR integration includes an additive migration and a local gateway security/privacy
+boundary.
 
 The automated portfolio must retain owners for accounting/ledger projection, native and converted
 currency, import, backup/restore, migrations/schema/idempotency, provider normalization/cache
 trust, request/input security, legacy-cache cleanup, and read-only AI-context privacy. The
 production browser flow remains concise and covers watchlist/research, ledger, multi-currency,
-import, restore, provider degradation, and runtime policy.
+import, restore, IBKR diagnostics, provider degradation, and runtime policy.
 
 When test ownership changes, confirm the lean inventory:
 
@@ -76,10 +78,10 @@ npx playwright test --list --project=desktop-chromium
 npx playwright test --list --project=runtime-chromium tests/e2e/runtime-security.spec.ts
 ```
 
-The retained inventory is exactly 300 deterministic cases in 62 files, exactly 14 production
-browser cases across eight files, and exactly two development-runtime cases. The 62-file count is
-the measured no-growth baseline; the prior 60-file wording was stale and does not authorize
-unrelated consolidation. Counts never authorize deleting the last protected-invariant owner.
+The retained inventory is exactly 354 deterministic cases in 70 files, exactly 15 production
+browser cases across nine files, and exactly two development-runtime cases. The 70-file count is
+the measured no-growth baseline. Counts never authorize deleting the last protected-invariant
+owner.
 
 ## Major workflow acceptance
 
@@ -156,15 +158,17 @@ state.
 
 ## Optional provider observation
 
-The bounded live Yahoo smoke remains separate from release completion:
+The bounded live provider smokes remain separate from release completion:
 
 ```powershell
 npm run test:provider:live
+npm run test:provider:ibkr-live
 ```
 
-Record a dated `PASS`, `FAIL`, or justified `SKIPPED`. Network denial, rate limiting, Yahoo outage,
-or upstream drift must not be hidden, but none should be folded into deterministic fixture-backed
-results.
+Record a dated `PASS`, `FAIL`, or justified `SKIPPED`. Network denial, rate limiting, provider
+outage, local IBKR gateway state, or upstream drift must not be hidden, but none should be folded
+into deterministic fixture-backed results. Follow [the local IBKR setup](ibkr-local-setup.md)
+before opting into its fail-closed smoke.
 
 ## Evidence record
 

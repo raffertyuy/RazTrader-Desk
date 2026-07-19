@@ -1,6 +1,14 @@
+import type {
+  FreshnessState,
+  MarketSession,
+  ProviderFailureCode,
+  ProviderFallback,
+  ProviderName,
+} from "@/domain/market-data/types";
+
 export interface AssetRecordLike {
   readonly id: string;
-  readonly provider: "YAHOO" | "FIXTURE";
+  readonly provider: ProviderName;
   readonly providerSymbol: string;
   readonly displaySymbol: string;
   readonly name: string | null;
@@ -16,7 +24,7 @@ export interface AssetRecordLike {
 
 export interface AssetDto {
   readonly id: string;
-  readonly provider: "YAHOO" | "FIXTURE";
+  readonly provider: ProviderName;
   readonly providerSymbol: string;
   readonly displaySymbol: string;
   readonly name: string | null;
@@ -32,35 +40,26 @@ export interface AssetDto {
 }
 
 export interface ProviderIssueDto {
-  readonly code:
-    | "RATE_LIMITED"
-    | "TIMEOUT"
-    | "NETWORK"
-    | "UPSTREAM_UNAVAILABLE"
-    | "UPSTREAM_RESPONSE_CHANGED"
-    | "NOT_FOUND"
-    | "NO_DATA"
-    | "UNKNOWN";
+  readonly code: ProviderFailureCode;
   readonly message: string;
   readonly retryable: boolean;
   readonly occurredAt: string;
 }
 
 export interface CacheMetadataDto {
-  readonly provider: "YAHOO" | "FIXTURE";
+  readonly provider: ProviderName;
   readonly sourceLabel: string;
   readonly sourceTimestamp: string | null;
   readonly retrievedAt: string | null;
   readonly lastSuccessfulAt: string | null;
   readonly freshUntil: string | null;
   readonly staleSince: string | null;
-  readonly state:
-    "LIVEISH" | "DELAYED" | "FRESH" | "CACHED" | "STALE" | "UNAVAILABLE" | "NOT_APPLICABLE";
-  readonly session:
-    "PRE_MARKET" | "REGULAR" | "POST_MARKET" | "CLOSED" | "FOREX_WEEKDAY" | "UNKNOWN";
+  readonly state: FreshnessState;
+  readonly session: MarketSession;
   readonly ageSeconds: number | null;
   readonly revalidating: boolean;
   readonly lastError: ProviderIssueDto | null;
+  readonly fallback?: ProviderFallback | null;
 }
 
 export interface QuoteDto {
@@ -148,11 +147,17 @@ export function toAssetDto(asset: AssetRecordLike): AssetDto {
 }
 
 export function unavailableQuote(asset: AssetRecordLike): MarketQuoteSectionDto {
+  const sourceLabel =
+    asset.provider === "YAHOO"
+      ? "Yahoo Finance"
+      : asset.provider === "IBKR"
+        ? "Interactive Brokers"
+        : "Deterministic fixture";
   return {
     data: null,
     cache: {
       provider: asset.provider,
-      sourceLabel: asset.provider === "YAHOO" ? "Yahoo Finance" : "Deterministic fixture",
+      sourceLabel,
       sourceTimestamp: null,
       retrievedAt: null,
       lastSuccessfulAt: null,
@@ -163,6 +168,7 @@ export function unavailableQuote(asset: AssetRecordLike): MarketQuoteSectionDto 
       ageSeconds: null,
       revalidating: false,
       lastError: null,
+      fallback: null,
     },
   };
 }

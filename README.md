@@ -5,9 +5,11 @@ investor. It tracks US and Singapore shares and ETFs plus forex pairs, keeps an 
 buy/sell/snapshot audit trail, imports existing positions from CSV, and shows
 provider-sourced market context without requiring a cloud account or paid data service.
 
-The application is informational only. It does not connect to a broker, place orders, or
-provide financial advice. Yahoo Finance data is unofficial, may be delayed or incomplete,
-and has no availability guarantee.
+The application is informational only. It includes optional local Interactive Brokers Client
+Portal Gateway diagnostics and a read-only market-data adapter for existing local assets. IBKR
+never supplies portfolio membership or quantities. The application never places, previews,
+modifies, or cancels orders and does not provide financial advice. Yahoo Finance data remains
+unofficial, may be delayed or incomplete, and has no availability guarantee.
 
 ## What is included
 
@@ -35,9 +37,12 @@ and has no availability guarantee.
 - A current desktop browser and a window of at least 1280x720 CSS pixels. Chromium is the retained
   automated browser; Firefox and WebKit changes require applicable manual checks.
 
-No cloud database, API key, login, broker account, or paid service is required. Internet
-access is needed for the first dependency/browser install and for optional live Yahoo data.
-Normal automated tests use deterministic fixtures.
+No cloud database, API key, login, broker account, or paid service is required for normal
+Yahoo/offline operation. Internet access is needed for the first dependency/browser install and
+for optional live data. Hybrid mode starts without an IBKR installation and falls back to Yahoo.
+Future authenticated IBKR validation additionally requires the official Client Portal Gateway, a
+suitable Java runtime, and an interactive local login with two-factor authentication. Normal
+automated tests use deterministic fixtures.
 
 ## First local start
 
@@ -113,14 +118,18 @@ RAZ_DATA_DIR=./.data
 DATABASE_URL=file:./.data/raz-trader.sqlite
 RAZ_DEFAULT_TIMEZONE=Asia/Singapore
 RAZ_MARKET_DATA_MODE=yahoo
+RAZ_IBKR_BASE_URL=https://127.0.0.1:5000/v1/api
+RAZ_IBKR_TLS_MODE=local-self-signed
 ```
 
-| Setting                | Meaning                                                                |
-| ---------------------- | ---------------------------------------------------------------------- |
-| `RAZ_DATA_DIR`         | Ignored directory for private runtime artifacts.                       |
-| `DATABASE_URL`         | Local `file:` SQLite URL. Keep it under the private data directory.    |
-| `RAZ_DEFAULT_TIMEZONE` | IANA timezone for a new profile; defaults to UTC+8 (`Asia/Singapore`). |
-| `RAZ_MARKET_DATA_MODE` | `yahoo` for optional live requests or `offline` for no provider calls. |
+| Setting                | Meaning                                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------------------- |
+| `RAZ_DATA_DIR`         | Ignored directory for private runtime artifacts.                                         |
+| `DATABASE_URL`         | Local `file:` SQLite URL. Keep it under the private data directory.                      |
+| `RAZ_DEFAULT_TIMEZONE` | IANA timezone for a new profile; defaults to UTC+8 (`Asia/Singapore`).                   |
+| `RAZ_MARKET_DATA_MODE` | `yahoo` (default), `hybrid`, strict `ibkr`, or `offline`.                                |
+| `RAZ_IBKR_BASE_URL`    | Exact HTTPS loopback Client Portal Gateway API root ending in `/v1/api`.                 |
+| `RAZ_IBKR_TLS_MODE`    | `local-self-signed` for the gateway default or `strict` for a trusted local certificate. |
 
 `fixture` is test-only. It is rejected unless `RAZ_ENABLE_TEST_FIXTURES=true`, and test data
 is visibly identified as synthetic. Do not enable fixture mode for a real portfolio.
@@ -172,9 +181,22 @@ positions are recomputed from ledger events; there is no editable `positions` ta
 - `yahoo`: server-side requests through `yahoo-finance2`; normalized results are stored in
   SQLite. A failure may return the last successful value as cached/stale, but never silently
   substitutes fixtures.
+- `hybrid`: uses Yahoo for search and research, prefers IBKR for quotes, FX, and charts through
+  one year for existing local assets, and visibly falls back to Yahoo when IBKR is unavailable or
+  not entitled.
+- `ibkr`: strict read-only IBKR market-data mode for existing assets; IBKR-owned capabilities do
+  not silently fall back to Yahoo. Research sections unsupported by IBKR remain unavailable.
 - `offline`: makes no provider calls. Existing local user data remains available, and prior
   normalized cache entries may be used with honest stale/unavailable labels.
 - `fixture`: deterministic tests only, protected by the explicit guard described above.
+
+Authenticated IBKR quote, FX, and chart reads use only the fixed local market-data operations in
+the feature contract. Vendor-required account-preflight and keepalive bodies are bounded and
+discarded without parsing; authentication diagnostics project only allowlisted booleans. IBKR
+never supplies local watchlist membership, portfolio quantities, balances, transactions, cost
+basis, or ledger events. Hybrid mode keeps an honestly labelled Yahoo fallback, and strict `ibkr`
+mode keeps unsupported data unavailable. See
+[Interactive Brokers local setup](docs/ibkr-local-setup.md).
 
 Missing market values remain unavailable; they are never changed to zero. Source time,
 retrieval time, session, and cache freshness have different meanings. Read
@@ -287,8 +309,10 @@ so, and they default to port 3000. Open the machine's actual IP-literal URL, for
 `http://192.168.1.23:3000`; no separate application-origin setting is required. During
 development, Next.js admits only `localhost`, loopback, and IP addresses present on the machine
 when the server starts for its internal resources and WebSocket. Restart `dev:lan` after an
-interface address changes. Do not add public port forwarding. The future hosted design requires
-real authentication and authorization; see [future hosting](docs/future-hosting.md).
+interface address changes. IBKR access is automatically disabled in LAN mode: `hybrid` uses Yahoo
+directly and strict `ibkr` remains unavailable. Do not add public port forwarding. The future
+hosted design requires real authentication and authorization; see
+[future hosting](docs/future-hosting.md).
 
 ## Tests and release checks
 
@@ -320,6 +344,8 @@ npm run format:check
 npm run lint
 npm run typecheck
 npm test
+npm run db:check
+npm audit --audit-level=high
 npm run test:runtime
 npm run test:e2e
 git diff --check
@@ -328,8 +354,8 @@ git diff --check
 `npm run test:e2e` owns the one production build before its isolated production-browser run.
 Do not also run `npm run verify` or `npm run build` on the unchanged candidate, because either
 would duplicate that build. `npm run test:runtime` supplies the distinct development/Turbopack
-path. Run a dependency audit when dependencies or the lockfile changed, and for an applicable
-release/security review; it is not evidence for this dependency-neutral workspace change.
+path. The database and dependency-security gates apply to the current IBKR integration because it
+adds provider persistence and a local gateway security/privacy boundary.
 
 The lean suite does not automatically guarantee pixel/visual layout, Firefox or WebKit behavior,
 multiple viewport sizes, exhaustive accessibility, navigation history, performance, or uncommon
@@ -337,15 +363,17 @@ component states. These remain manual residual risks: inspect the affected areas
 influence them, and treat a manual failure as release evidence rather than ignoring it because
 Chromium passed.
 
-The optional live Yahoo smoke is deliberately outside deterministic verification:
+Optional live provider smokes are deliberately outside deterministic verification:
 
 ```powershell
 npm run test:provider:live
+npm run test:provider:ibkr-live
 ```
 
-Its result depends on network and Yahoo availability and must not be treated as proof of
-real-time or future availability. See [testing](docs/testing.md) for retained automated ownership
-and [the regression guide](docs/regression-test.md) for concise manual release checks.
+Their results depend on network and provider availability; the IBKR smoke also requires the
+guarded local setup in [the IBKR guide](docs/ibkr-local-setup.md). Neither is proof of real-time or
+future availability. See [testing](docs/testing.md) for retained automated ownership and
+[the regression guide](docs/regression-test.md) for concise manual release checks.
 
 ## Troubleshooting
 
@@ -366,6 +394,7 @@ and [the regression guide](docs/regression-test.md) for concise manual release c
 
 - [Architecture](docs/architecture.md)
 - [Data sources](docs/data-sources.md)
+- [Interactive Brokers local setup](docs/ibkr-local-setup.md)
 - [Market-data caching](docs/market-data-caching.md)
 - [Database schema](docs/database-schema.md)
 - [Ledger accounting](docs/ledger-accounting.md)

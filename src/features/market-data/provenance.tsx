@@ -12,6 +12,7 @@ export interface ProvenanceView {
   readonly session?: string | null;
   readonly freshness: string;
   readonly sourceClass: string;
+  readonly fallbackReason?: string | null;
 }
 
 const sourceClassLabels: Readonly<Record<string, string>> = {
@@ -25,6 +26,31 @@ const sourceClassLabels: Readonly<Record<string, string>> = {
 function sentenceCase(value: string): string {
   const expanded = value.replace(/([a-z0-9])([A-Z])/gu, "$1 $2").replace(/[_-]+/gu, " ");
   return expanded.charAt(0).toUpperCase() + expanded.slice(1).toLowerCase();
+}
+
+function fallbackReason(reasonCode: string): string {
+  switch (reasonCode) {
+    case "IBKR_LOGIN_REQUIRED":
+      return "IBKR login required";
+    case "IBKR_ENTITLEMENT_REQUIRED":
+      return "IBKR entitlement unavailable";
+    case "IBKR_CONTRACT_AMBIGUOUS":
+      return "IBKR contract was ambiguous";
+    case "IBKR_PRIVACY_REVIEW_REQUIRED":
+      return "IBKR market data disabled pending privacy review";
+    case "IBKR_DATA_UNAVAILABLE":
+      return "IBKR data unavailable";
+    case "IBKR_RATE_LIMITED":
+      return "IBKR rate limited";
+    case "IBKR_MAINTENANCE":
+      return "IBKR gateway unavailable or resetting";
+    case "IBKR_GATEWAY_UNREACHABLE":
+      return "IBKR gateway unreachable";
+    case "IBKR_REQUEST_CANCELLED":
+      return "IBKR request cancelled";
+    default:
+      return "IBKR request failed";
+  }
 }
 
 function sourceClass(cache: CacheMetadataDto): ProvenanceView["sourceClass"] {
@@ -45,6 +71,10 @@ export function provenanceFromCache(
     session: cache.session,
     freshness: cache.state,
     sourceClass: sourceClass(cache),
+    fallbackReason:
+      cache.fallback === null || cache.fallback === undefined
+        ? null
+        : fallbackReason(cache.fallback.reasonCode),
   };
 }
 
@@ -170,6 +200,9 @@ export function CompactMarketDataProvenance({
           </span>
         )}
         <span>{`Source ${cache.sourceLabel}`}</span>
+        {cache.fallback === null || cache.fallback === undefined ? null : (
+          <span>{`Yahoo fallback: ${fallbackReason(cache.fallback.reasonCode)}`}</span>
+        )}
         {showSession ? <span>{`Session ${cache.session}`}</span> : null}
       </span>
       <ProvenanceTime
@@ -219,6 +252,12 @@ export function MarketDataProvenance({ provenance }: Readonly<{ provenance: Prov
         <span>Freshness</span>
         <strong>{freshness}</strong>
       </span>
+      {provenance.fallbackReason === null || provenance.fallbackReason === undefined ? null : (
+        <span className={styles.item}>
+          <span>Yahoo fallback</span>
+          <strong>{provenance.fallbackReason}</strong>
+        </span>
+      )}
       {provenance.session === null || provenance.session === undefined ? null : (
         <span className={styles.item}>
           <span>Session</span>

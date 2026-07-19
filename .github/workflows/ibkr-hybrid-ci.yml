@@ -1,0 +1,188 @@
+name: IBKR Hybrid CI
+
+on:
+  push:
+    branches:
+      - 006-ibkr-yahoo-hybrid
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  verify:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Run full remote verification
+        id: verification
+        shell: bash
+        run: |
+          set +e
+          stage="npm ci"
+          npm ci >ci-output.log 2>&1
+          status=$?
+          if [ "$status" -eq 0 ]; then
+            stage="apply IBKR source and UI fixes"
+            node scripts/ci-apply-ibkr-source-fixes.mjs >>ci-output.log 2>&1 && node scripts/ci-apply-ibkr-ui-fixes.mjs >>ci-output.log 2>&1
+            status=$?
+          fi
+          if [ "$status" -eq 0 ] && [ ! -f drizzle/0002_ibkr_provider_bindings.sql ]; then
+            stage="generate IBKR provider binding migration"
+            npm run db:generate -- --name ibkr_provider_bindings >>ci-output.log 2>&1
+            status=$?
+            if [ "$status" -eq 0 ]; then
+              migration_file="$(find drizzle -maxdepth 1 -name '0002_*.sql' -print -quit)"
+              if [ -z "$migration_file" ]; then
+                echo "Generated migration file was not found." >>ci-output.log
+                status=1
+              else
+                cat >>"$migration_file" <<'SQL'
+          --> statement-breakpoint
+          INSERT OR IGNORE INTO `asset_provider_bindings` (
+            `id`, `asset_id`, `provider`, `provider_symbol`, `provider_external_id`,
+            `exchange_code`, `currency`, `status`, `identity_confidence`,
+            `last_validated_at_ms`, `last_failure_code`, `created_at_ms`, `updated_at_ms`
+          )
+          SELECT
+            lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' ||
+              substr(lower(hex(randomblob(2))), 2) || '-' ||
+              substr('89ab', abs(random()) % 4 + 1, 1) ||
+              substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))),
+            `id`, `provider`, `provider_symbol`, `provider_id`, `exchange_code`,
+            `native_currency`, 'RESOLVED', 'CONFIRMED', `updated_at_ms`, NULL,
+            `created_at_ms`, `updated_at_ms`
+          FROM `assets`;
+          SQL
+              fi
+            fi
+          fi
+          if [ "$status" -eq 0 ]; then
+            stage="npm run format"
+            npm run format >>ci-output.log 2>&1
+            status=$?
+          fi
+          if [ "$status" -eq 0 ]; then
+            stage="npm run db:check"
+            npm run db:check >>ci-output.log 2>&1
+            status=$?
+          fi
+          if [ "$status" -eq 0 ]; then
+            stage="npm run verify"
+            npm run verify >>ci-output.log 2>&1
+            status=$?
+          fi
+          if [ "$status" -eq 0 ]; then
+            stage="npm run test:e2e:install"
+            npm run test:e2e:install >>ci-output.log 2>&1
+            status=$?
+          fi
+          if [ "$status" -eq 0 ]; then
+            stage="npm run test:runtime"
+            npm run test:runtime >>ci-output.log 2>&1
+            status=$?
+          fi
+          if [ "$status" -eq 0 ]; then
+            stage="npm run test:e2e"
+            npm run test:e2e >>ci-output.log 2>&1
+            status=$?
+          fi
+          if [ "$status" -eq 0 ]; then
+            stage="npm audit --audit-level=high"
+            npm audit --audit-level=high >>ci-output.log 2>&1
+            status=$?
+          fi
+          echo "status=$status" >>"$GITHUB_OUTPUT"
+          echo "stage=$stage" >>"$GITHUB_OUTPUT"
+          tail -n 300 ci-output.log >ci-output-tail.log
+          exit 0
+      - name: Persist verification report
+        if: always()
+        env:
+          RESULT_STATUS: ${{ steps.verification.outputs.status }}
+          RESULT_STAGE: ${{ steps.verification.outputs.stage }}
+        shell: bash
+        run: |
+          mkdir -p .github/ci
+          if [ "$RESULT_STATUS" = "0" ]; then
+            result="PASS"
+          else
+            result="FAIL"
+          fi
+          {
+            echo "# IBKR Hybrid CI — $result"
+            echo
+            echo "- Commit tested: \`${GITHUB_SHA}\`"
+            echo "- Last stage: \`${RESULT_STAGE}\`"
+            echo "- Node: \`$(node --version)\`"
+            echo
+            echo '```text'
+            cat ci-output-tail.log
+            echo '```'
+          } >.github/ci/ibkr-hybrid-latest.md
+          npx prettier --write .github/ci/ibkr-hybrid-latest.md
+      - name: Package formatted source
+        if: always()
+        shell: bash
+        run: tar --exclude=.git --exclude=node_modules --exclude=.next --exclude=.data -czf /tmp/raztrader-source.tgz .
+      - name: Upload formatted source
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: raztrader-source-${{ github.sha }}
+          path: /tmp/raztrader-source.tgz
+          retention-days: 1
+      - name: Commit deterministic formatting and report
+        if: always()
+        shell: bash
+        run: |
+          if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          git commit -m "Record IBKR hybrid verification [ci-report]"
+          git fetch origin "$GITHUB_REF_NAME"
+          git rebase "origin/$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+      - name: Report verification to draft PR
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT_STATUS: ${{ steps.verification.outputs.status }}
+          RESULT_STAGE: ${{ steps.verification.outputs.stage }}
+        shell: bash
+        run: |
+          if [ "$RESULT_STATUS" = "0" ]; then
+            result="PASS"
+          else
+            result="FAIL"
+          fi
+          {
+            echo "### Remote verification: $result"
+            echo
+            echo "- Commit tested: \`${GITHUB_SHA}\`"
+            echo "- Last stage: \`${RESULT_STAGE}\`"
+            echo "- Node: \`$(node --version)\`"
+            echo "- Formatting: committed automatically when needed"
+            echo
+            echo "<details><summary>Command output tail</summary>"
+            echo
+            echo '```text'
+            cat ci-output-tail.log
+            echo '```'
+            echo "</details>"
+          } >ci-comment.md
+          gh pr comment 2 --repo "$GITHUB_REPOSITORY" --body-file ci-comment.md
+      - name: Enforce result
+        if: steps.verification.outputs.status != '0'
+        run: exit 1

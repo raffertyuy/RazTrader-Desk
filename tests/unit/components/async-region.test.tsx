@@ -8,6 +8,7 @@ import {
   type ProvenanceView,
   type SafeIssue,
 } from "@/components/ui/async-region";
+import { provenanceFromCache } from "@/features/market-data/provenance";
 
 interface QuoteView {
   readonly price: string;
@@ -120,6 +121,34 @@ describe("AsyncRegion", () => {
     expect(
       screen.getByText("Refresh failed; the last successful quote is retained."),
     ).toBeVisible();
+  });
+
+  it("labels a privacy-blocked IBKR attempt without misreporting maintenance", () => {
+    const provenance = provenanceFromCache({
+      provider: "YAHOO",
+      sourceLabel: "Yahoo Finance (unofficial)",
+      sourceTimestamp: "2026-07-14T07:30:00.000Z",
+      retrievedAt: "2026-07-14T07:30:05.000Z",
+      lastSuccessfulAt: "2026-07-14T07:30:05.000Z",
+      freshUntil: "2026-07-14T07:31:05.000Z",
+      staleSince: null,
+      state: "FRESH",
+      session: "REGULAR",
+      ageSeconds: 5,
+      revalidating: false,
+      lastError: null,
+      fallback: {
+        attemptedProvider: "IBKR",
+        reasonCode: "IBKR_PRIVACY_REVIEW_REQUIRED",
+      },
+    });
+
+    render(quoteRegion({ kind: "success", data: quote, provenance }));
+
+    const rendered = screen.getByLabelText("Market data provenance");
+    expect(rendered).toHaveTextContent("Yahoo fallback");
+    expect(rendered).toHaveTextContent("IBKR market data disabled pending privacy review");
+    expect(rendered).not.toHaveTextContent("gateway unavailable or resetting");
   });
 
   it("renders unavailable and not-applicable values explicitly instead of numeric zero", () => {

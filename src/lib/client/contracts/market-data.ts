@@ -4,7 +4,7 @@
  */
 export type DecimalString = string;
 
-export type MarketDataProvider = "YAHOO" | "FIXTURE";
+export type MarketDataProvider = "YAHOO" | "IBKR" | "FIXTURE";
 export type MarketHint = "US" | "SG" | "FOREX";
 export type AssetType = "US_STOCK" | "US_ETF" | "SG_STOCK" | "SG_ETF" | "FOREX" | "UNKNOWN";
 export type ResolvedAssetType = Exclude<AssetType, "UNKNOWN">;
@@ -16,11 +16,19 @@ export type FreshnessState =
   "LIVEISH" | "DELAYED" | "FRESH" | "CACHED" | "STALE" | "UNAVAILABLE" | "NOT_APPLICABLE";
 
 export type ProviderIssueCode =
+  | "INVALID_REQUEST"
+  | "UNSUPPORTED_ASSET"
+  | "AUTHENTICATION_REQUIRED"
+  | "ENTITLEMENT_REQUIRED"
+  | "AMBIGUOUS_CONTRACT"
+  | "PRIVACY_BLOCKED"
+  | "MAINTENANCE"
   | "RATE_LIMITED"
   | "TIMEOUT"
   | "NETWORK"
   | "UPSTREAM_UNAVAILABLE"
   | "UPSTREAM_RESPONSE_CHANGED"
+  | "CANCELLED"
   | "NOT_FOUND"
   | "NO_DATA"
   | "UNKNOWN";
@@ -30,6 +38,11 @@ export interface ProviderIssueDto {
   readonly message: string;
   readonly retryable: boolean;
   readonly occurredAt: string;
+}
+
+export interface ProviderFallbackDto {
+  readonly attemptedProvider: MarketDataProvider;
+  readonly reasonCode: string;
 }
 
 export interface CacheMetadataDto {
@@ -45,6 +58,7 @@ export interface CacheMetadataDto {
   readonly ageSeconds: number | null;
   readonly revalidating: boolean;
   readonly lastError: ProviderIssueDto | null;
+  readonly fallback?: ProviderFallbackDto | null;
 }
 
 export interface MarketDataSectionDto<T> {

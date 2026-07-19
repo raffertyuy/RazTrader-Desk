@@ -32,8 +32,7 @@ Pure domain rules       infrastructure adapters
 | UI             | `src/app/(workspace)/`, `src/components/`, and `src/features/` | Routed desktop composition, accessible interaction, honest state/provenance display, charts, forms         | SQL, provider SDKs, authoritative financial arithmetic |
 
 `src/infrastructure/composition-root.ts` is the server-only assembly boundary. It loads strict
-configuration, opens/migrates one process database client, selects `yahoo`, `offline`, or
-guarded `fixture` provider mode, constructs repositories and services, and registers the thin
+configuration, opens/migrates one process database client, selects `yahoo`, `hybrid`, strict `ibkr`, `offline`, or guarded `fixture` provider mode, constructs repositories and services, and registers the thin
 route adapters. Client components do not import it.
 
 ## Main component boundaries
@@ -179,7 +178,8 @@ and `start:lan` commands are the only normal entry points that bind `0.0.0.0:300
 development, Next.js internal-resource origins are limited to `localhost`, loopback, and exact IP
 addresses present on the machine when the process starts, including bracketed IPv6 hostname
 forms. There is no wildcard or arbitrary DNS allowance, and an interface-address change requires
-restarting the development server.
+restarting the development server. The LAN entry points also set an explicit runtime flag that
+disables IBKR reads; hybrid mode uses Yahoo directly and strict `ibkr` remains unavailable.
 
 ## Important data flows
 
@@ -187,18 +187,25 @@ restarting the development server.
 
 ```text
 asset ID / structured request
-  -> MarketDataService cache key
-  -> valid fresh normalized SQLite payload? return labeled cache
-  -> join process singleflight
-  -> selected MarketDataProvider
-  -> Yahoo normalizer / fixture / offline failure
-  -> persist success or failure metadata
+  -> capability/range route
+  -> provider-specific MarketDataService cache key
+  -> valid same-provider normalized SQLite payload? return labeled cache
+  -> join provider-specific process singleflight
+  -> selected Yahoo / IBKR / fixture / offline adapter
+  -> persist success or safe failure metadata in that provider's cache row
+  -> optional routed fallback through the other provider's independent service
   -> return fresh, stale fallback, or unavailable
 ```
 
-Only `YahooMarketDataProvider` imports `yahoo-finance2`. It accepts validated symbols, not
-URLs. Raw Yahoo objects, cookies, crumbs, response bodies, and errors do not cross the
-normalizer. A failed attempt updates failure/backoff metadata but does not erase the last
+Only `YahooMarketDataProvider` imports `yahoo-finance2`. `IbkrMarketDataProvider` calls the
+fixed loopback Client Portal Gateway through typed read-only infrastructure clients, while
+`HybridMarketDataProvider` routes capabilities and preserves the provider that actually supplied
+each normalized value. `RoutedMarketDataService` routes above separate Yahoo and IBKR
+`MarketDataService` instances, so fallback never overwrites or relabels another provider's cache
+row. The IBKR transport uses only fixed diagnostics, discard-only session plumbing, contract
+identity, quote, FX, and history operations for existing canonical assets. It accepts validated
+symbols, not URLs. Raw provider objects, cookies, crumbs, response bodies, and errors do not cross
+a normalizer. A failed attempt updates failure/backoff metadata but does not erase the last
 successful payload.
 
 ### Ledger and portfolio

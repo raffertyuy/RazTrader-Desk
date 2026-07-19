@@ -433,6 +433,17 @@ export async function installDeterministicAppRoutes(
       etag = `"watchlist-${watchlist.version}"`;
     } else if (request.method() === "GET" && pathname === "/api/v1/portfolio") {
       data = portfolio;
+    } else if (request.method() === "GET" && pathname === "/api/v1/ibkr/status") {
+      data = {
+        state: "DISABLED",
+        checkedAt: now,
+        authenticated: false,
+        gatewayOrigin: "https://127.0.0.1:5000",
+        loginUrl: null,
+        retryAfterSeconds: null,
+        safeMessage: "IBKR market data is disabled.",
+        fallbackActive: false,
+      };
     } else if (request.method() === "GET" && pathname === "/api/v1/preferences") {
       data = preferences;
       etag = `"preferences-${preferences.version}"`;
@@ -571,11 +582,70 @@ export function expectNoBrowserProblems(problems: BrowserProblems): void {
 export async function expectNoHorizontalOverflow(page: Page, label: string): Promise<void> {
   const dimensions = await page.evaluate(() => ({
     viewport: window.innerWidth,
+    rootClientWidth: document.documentElement.clientWidth,
     documentWidth: document.documentElement.scrollWidth,
+    bodyClientWidth: document.body.clientWidth,
     bodyWidth: document.body.scrollWidth,
+    shell: (() => {
+      const shell = document.querySelector<HTMLElement>("[data-desktop-shell]");
+      if (shell === null) return null;
+      const rect = shell.getBoundingClientRect();
+      const style = window.getComputedStyle(shell);
+      return {
+        clientWidth: shell.clientWidth,
+        scrollWidth: shell.scrollWidth,
+        left: rect.left,
+        right: rect.right,
+        width: rect.width,
+        computedWidth: style.width,
+        minWidth: style.minWidth,
+        maxWidth: style.maxWidth,
+        overflowX: style.overflowX,
+      };
+    })(),
+    viewportOverflow: Array.from(document.body.querySelectorAll<HTMLElement>("*"))
+      .map((element) => {
+        const rect = element.getBoundingClientRect();
+        const style = window.getComputedStyle(element);
+        const overflow = Math.max(0, rect.right - window.innerWidth, -rect.left);
+        const className =
+          typeof element.className === "string"
+            ? element.className
+            : (element.getAttribute("class") ?? "");
+        return {
+          element: `${element.tagName.toLowerCase()}${element.id === "" ? "" : `#${element.id}`}${
+            className === "" ? "" : `.${className.split(/\s+/).join(".")}`
+          }`,
+          overflow,
+          clientWidth: element.clientWidth,
+          scrollWidth: element.scrollWidth,
+          left: rect.left,
+          right: rect.right,
+          width: rect.width,
+          display: style.display,
+          position: style.position,
+          minWidth: style.minWidth,
+          maxWidth: style.maxWidth,
+          overflowX: style.overflowX,
+          overflowY: style.overflowY,
+          scrollbarGutter: style.scrollbarGutter,
+        };
+      })
+      .filter((entry) => entry.overflow > 1)
+      .sort((left, right) => right.overflow - left.overflow)
+      .slice(0, 12),
   }));
-  expect(dimensions.documentWidth, `${label}: document width`).toBeLessThanOrEqual(
-    dimensions.viewport + 1,
-  );
-  expect(dimensions.bodyWidth, `${label}: body width`).toBeLessThanOrEqual(dimensions.viewport + 1);
+  const diagnostic = `${label}: horizontal dimensions\n${JSON.stringify(dimensions, null, 2)}`;
+  expect(dimensions.rootClientWidth, diagnostic).toBeLessThanOrEqual(dimensions.viewport + 1);
+  expect(dimensions.bodyClientWidth, diagnostic).toBeLessThanOrEqual(dimensions.viewport + 1);
+  expect(dimensions.bodyWidth, diagnostic).toBeLessThanOrEqual(dimensions.viewport + 1);
+  expect(dimensions.shell, diagnostic).not.toBeNull();
+  if (dimensions.shell !== null) {
+    expect(dimensions.shell.left, diagnostic).toBeGreaterThanOrEqual(-1);
+    expect(dimensions.shell.right, diagnostic).toBeLessThanOrEqual(dimensions.viewport + 1);
+    expect(dimensions.shell.width, diagnostic).toBeLessThanOrEqual(dimensions.viewport + 1);
+    expect(dimensions.shell.scrollWidth, diagnostic).toBeLessThanOrEqual(
+      dimensions.shell.clientWidth + 1,
+    );
+  }
 }

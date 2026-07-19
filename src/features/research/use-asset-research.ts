@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 
-import type { AsyncRegionState, ProvenanceView, SafeIssue } from "@/components/ui/async-region";
+import type { AsyncRegionState, SafeIssue } from "@/components/ui/async-region";
+import { provenanceFromCache } from "@/features/market-data/provenance";
 import { ClientApiError, getApi, mutateApi } from "@/lib/client/api";
 import type {
   AnalystTargetDto,
@@ -113,25 +114,6 @@ export function intervalAvailable(range: ChartRange, interval: ChartInterval): b
   return true;
 }
 
-function sourceClass(cache: CacheMetadataDto): ProvenanceView["sourceClass"] {
-  if (cache.provider === "FIXTURE") return "fixture";
-  if (cache.state === "CACHED" || cache.state === "STALE") return "persistedLocalCache";
-  return "liveProvider";
-}
-
-function provenance(cache: CacheMetadataDto | undefined): ProvenanceView | undefined {
-  if (cache === undefined) return undefined;
-  return {
-    sourceLabel: cache.sourceLabel,
-    sourceObservedAt: cache.sourceTimestamp,
-    retrievedAt: cache.retrievedAt,
-    lastSuccessAt: cache.lastSuccessfulAt,
-    session: cache.session,
-    freshness: cache.state,
-    sourceClass: sourceClass(cache),
-  };
-}
-
 function cacheIssue(cache: CacheMetadataDto, label: string): SafeIssue {
   if (cache.lastError !== null) {
     return { code: cache.lastError.code, message: cache.lastError.message };
@@ -169,7 +151,7 @@ function regionState<Data>({
 }: RegionInput<Data>): AsyncRegionState<Data> {
   const hasData = data !== null && data !== undefined;
   const value = data as Data;
-  const dataProvenance = provenance(cache);
+  const dataProvenance = cache === undefined ? undefined : provenanceFromCache(cache);
 
   if (cache?.state === "NOT_APPLICABLE") {
     return {

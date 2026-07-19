@@ -20,7 +20,7 @@ At least one deterministic test owner remains for each protected group:
 8. read-only AI-context privacy and versioned shape.
 
 The normal suites are deterministic, offline, and isolated from the user's database. They use
-reviewed fixture data and never require live Yahoo access.
+reviewed fixture data and never require live Yahoo or IBKR access.
 
 ## Retained Vitest layers
 
@@ -57,14 +57,14 @@ npm run test:e2e:install
 
 There are exactly two automated browser projects:
 
-| Project            | Runtime     | Retained guarantee                                                                                                                                   |
-| ------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `desktop-chromium` | Production  | Unified Watchlist/Portfolio selection, research, ledger, multi-currency, import, restore, provider degradation, history, and runtime-policy journeys |
-| `runtime-chromium` | Development | Development CSP/module graph, browser console/network health, and forwarded-protocol request security                                                |
+| Project            | Runtime     | Retained guarantee                                                                                                                                                     |
+| ------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `desktop-chromium` | Production  | Unified Watchlist/Portfolio selection, research, ledger, multi-currency, import, restore, IBKR diagnostics, provider degradation, history, and runtime-policy journeys |
+| `runtime-chromium` | Development | Development CSP/module graph, browser console/network health, and forwarded-protocol request security                                                                  |
 
 `npm run test:e2e` runs the production Chromium journeys against an isolated database and
 production build. `npm run test:runtime` runs the distinct development-server security flow.
-The retained production inventory is exactly 14 cases across the eight files in `tests/e2e/`;
+The retained production inventory is exactly 15 cases across the nine files in `tests/e2e/`;
 the runtime project retains exactly two cases. Adding cases or files requires showing that an
 existing lower layer or major journey cannot own the risk and rebalancing the fixed owner.
 
@@ -78,21 +78,22 @@ npx playwright test --list --project=desktop-chromium
 npx playwright test --list --project=runtime-chromium tests/e2e/runtime-security.spec.ts
 ```
 
-The measured deterministic inventory is exactly 300 cases in 62 files. The 62-file figure is the
-current no-growth baseline; the older 60-file statement was stale, not a request to delete
-unrelated evidence. Keep the deterministic portfolio at no more than 300 cases without adding a
-file, retain exactly 14 production cases across eight files, and retain the two runtime cases. A
-numeric target never permits deleting the last owner of a protected invariant.
+The measured deterministic inventory is exactly 354 cases in 70 files. The 70-file figure is the
+current no-growth baseline. Keep the deterministic portfolio at no more than 354 cases without
+adding a file, retain exactly 15 production cases across nine files, and retain the two runtime
+cases. A numeric target never permits deleting the last owner of a protected invariant.
 
 ## Final non-duplicative gates
 
-For the current unified-workspace release state, run each distinct gate once:
+For the current unified-workspace and IBKR-hybrid release state, run each distinct gate once:
 
 ```powershell
 npm run format:check
 npm run lint
 npm run typecheck
 npm test
+npm run db:check
+npm audit --audit-level=high
 npm run test:runtime
 npm run test:e2e
 git diff --check
@@ -101,19 +102,22 @@ git diff --check
 `npm run test:e2e` owns the one production build before its isolated production-browser run.
 Do not also run `npm run verify` or `npm run build` on the unchanged tree, because either would
 duplicate that build. `npm run test:runtime` owns the distinct development/Turbopack path.
-Formatting, lint, type analysis, deterministic Vitest, runtime, production browser, and
-whitespace review are therefore each exercised once. Run database checks for schema/migration
-work and a dependency audit when dependencies or the lockfile change and for an applicable
-release/security review; neither is evidence for this dependency- and schema-neutral layout.
+Formatting, lint, type analysis, deterministic Vitest, migration structure, dependency security,
+runtime, production browser, and whitespace review are therefore each exercised once. The
+database and audit gates are required for this provider integration because it includes an
+additive migration and a security/privacy boundary.
 
-The live Yahoo smoke remains optional and separate:
+Live provider smokes remain optional and separate:
 
 ```powershell
 npm run test:provider:live
+npm run test:provider:ibkr-live
 ```
 
-Its result depends on network and Yahoo availability. Record a dated failure or skip honestly,
-but do not turn it into a deterministic-suite failure or present fixture output as live data.
+Their results depend on network, provider availability, and—for IBKR—a deliberately configured
+local gateway session. Record a dated failure or skip honestly, but do not turn either into a
+deterministic-suite failure or present fixture output as live data. The IBKR smoke fails closed;
+follow [the local IBKR setup](ibkr-local-setup.md) before opting in.
 
 ## Manual residual risks
 

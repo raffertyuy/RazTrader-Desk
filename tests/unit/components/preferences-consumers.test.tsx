@@ -470,9 +470,7 @@ describe("preference consumers", () => {
     );
     expect(mocks.mutateCache).toHaveBeenCalledTimes(1);
     expect(mocks.mutateCache).toHaveBeenCalledWith("/api/v1/portfolio");
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Settings saved and active workspaces updated.",
-    );
+    expect(screen.getByText("Settings saved and active workspaces updated.")).toBeVisible();
   });
 
   it("does not apply a failed settings draft to Portfolio consumers", async () => {
@@ -840,6 +838,12 @@ describe("preference consumers", () => {
     let delayedDetail = detail(ASSET_A, "AAPL");
     let delayedChart: ChartDto = {
       ...chart(ASSET_A),
+      cache: cache("FRESH", {
+        fallback: {
+          attemptedProvider: "IBKR",
+          reasonCode: "IBKR_LOGIN_REQUIRED",
+        },
+      }),
       bars: [
         {
           time: "2026-07-14",
@@ -954,6 +958,7 @@ describe("preference consumers", () => {
     expect(research.result.current.chart).toMatchObject({
       kind: "refreshing",
       data: { assetId: ASSET_B },
+      provenance: { fallbackReason: "IBKR login required" },
     });
     expect(research.result.current.news).toMatchObject({
       kind: "refreshing",

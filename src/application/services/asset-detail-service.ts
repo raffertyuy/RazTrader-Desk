@@ -1,4 +1,4 @@
-import { MarketDataService } from "./market-data-service";
+import type { MarketDataExecutor } from "./market-data-service";
 import {
   calculateDividendStatistics,
   type DividendStatistics,
@@ -18,6 +18,7 @@ import type {
 } from "@/domain/market-data/types";
 
 export interface AssetDetailRequest {
+  readonly assetId?: string | null;
   readonly asset: ProviderAssetRef;
   readonly chart: {
     readonly period1: string;
@@ -45,7 +46,7 @@ export interface AssetDetailResult {
 }
 
 export class AssetDetailService {
-  public constructor(private readonly marketData: MarketDataService) {}
+  public constructor(private readonly marketData: MarketDataExecutor) {}
 
   public async getDetail(request: AssetDetailRequest): Promise<AssetDetailResult> {
     if (
@@ -56,26 +57,33 @@ export class AssetDetailService {
       throw new RangeError("Asset-detail news limit must be between 1 and 50");
     }
     const chartRequest = { ...request.asset, ...request.chart };
+    const options = { assetId: request.assetId ?? null };
     const [quote, chart, fundamentals, dividendHistory, analystTargets, earnings, news] =
       await Promise.all([
-        this.marketData.execute({ assets: [request.asset], capability: "QUOTE" }),
-        this.marketData.execute({ capability: "CHART", request: chartRequest }),
-        this.marketData.execute({ asset: request.asset, capability: "FUNDAMENTALS" }),
-        this.marketData.execute({
-          capability: "DIVIDENDS",
-          request: {
-            ...request.asset,
-            period1: request.chart.period1,
-            period2: request.chart.period2,
+        this.marketData.execute({ assets: [request.asset], capability: "QUOTE" }, options),
+        this.marketData.execute({ capability: "CHART", request: chartRequest }, options),
+        this.marketData.execute({ asset: request.asset, capability: "FUNDAMENTALS" }, options),
+        this.marketData.execute(
+          {
+            capability: "DIVIDENDS",
+            request: {
+              ...request.asset,
+              period1: request.chart.period1,
+              period2: request.chart.period2,
+            },
           },
-        }),
-        this.marketData.execute({ asset: request.asset, capability: "ANALYST_TARGETS" }),
-        this.marketData.execute({ asset: request.asset, capability: "EARNINGS" }),
-        this.marketData.execute({
-          asset: request.asset,
-          capability: "NEWS",
-          limit: request.newsLimit,
-        }),
+          options,
+        ),
+        this.marketData.execute({ asset: request.asset, capability: "ANALYST_TARGETS" }, options),
+        this.marketData.execute({ asset: request.asset, capability: "EARNINGS" }, options),
+        this.marketData.execute(
+          {
+            asset: request.asset,
+            capability: "NEWS",
+            limit: request.newsLimit,
+          },
+          options,
+        ),
       ]);
 
     const dividends: CachedResult<AssetDividendDetail> = {

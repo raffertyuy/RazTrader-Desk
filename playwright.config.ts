@@ -9,6 +9,7 @@ const baseURL = `http://127.0.0.1:${port}`;
 const dataDirectory = process.env.RAZ_E2E_DATA_DIR ?? ".data/e2e";
 const productionServer = process.env.RAZ_E2E_PRODUCTION === "true";
 const referenceRun = process.env.RAZ_E2E_REFERENCE === "true";
+const externalServer = process.env.RAZ_E2E_EXTERNAL_SERVER === "true";
 const runtimeSecurityTests = /runtime-security\.spec\.ts/;
 
 export default defineConfig({
@@ -31,7 +32,7 @@ export default defineConfig({
   webServer: {
     command: `"${process.execPath}" "${nextCli}" ${productionServer ? "start" : "dev"} --hostname 127.0.0.1 --port ${port}`,
     url: `${baseURL}/api/v1/health`,
-    reuseExistingServer: !referenceRun && !process.env.CI,
+    reuseExistingServer: externalServer || (!referenceRun && !process.env.CI),
     timeout: 120_000,
     stdout: productionServer ? "ignore" : "pipe",
     stderr: "pipe",

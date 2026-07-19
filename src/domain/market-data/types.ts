@@ -12,7 +12,7 @@ export const marketDataCapabilities = [
 
 export type MarketDataCapability = (typeof marketDataCapabilities)[number];
 export type MarketDataKind = MarketDataCapability;
-export type ProviderName = "YAHOO" | "FIXTURE";
+export type ProviderName = "YAHOO" | "IBKR" | "FIXTURE";
 export type ProviderMode = "LIVE" | "FIXTURE" | "OFFLINE";
 export type AssetType = "US_STOCK" | "US_ETF" | "SG_STOCK" | "SG_ETF" | "FOREX";
 export type ChartInterval =
@@ -38,6 +38,7 @@ export interface AssetSearchRequest {
 export interface ProviderAssetRef {
   readonly provider: ProviderName;
   readonly providerSymbol: string;
+  readonly providerId?: string | null;
 }
 
 export interface AssetCandidate extends ProviderAssetRef {
@@ -51,9 +52,15 @@ export interface AssetCandidate extends ProviderAssetRef {
   readonly identityStatus: "CONFIRMED" | "PARTIAL";
 }
 
+export interface ProviderFallback {
+  readonly attemptedProvider: ProviderName;
+  readonly reasonCode: string;
+}
+
 export interface ProviderSourced extends ProviderAssetRef {
   readonly sourceLabel: string;
   readonly sourceTimestamp: string | null;
+  readonly fallback?: ProviderFallback | null;
 }
 
 export interface NormalizedQuote extends ProviderSourced {
@@ -215,6 +222,11 @@ export type ProviderFailureCode =
   | "UNSUPPORTED_ASSET"
   | "NOT_FOUND"
   | "NO_DATA"
+  | "AUTHENTICATION_REQUIRED"
+  | "ENTITLEMENT_REQUIRED"
+  | "AMBIGUOUS_CONTRACT"
+  | "PRIVACY_BLOCKED"
+  | "MAINTENANCE"
   | "RATE_LIMITED"
   | "TIMEOUT"
   | "NETWORK"
@@ -249,9 +261,11 @@ export interface CacheMetadata {
   readonly ageSeconds: number | null;
   readonly revalidating: boolean;
   readonly lastFailure: ProviderFailure | null;
+  readonly fallback?: ProviderFallback | null;
 }
 
 export interface CachedResult<T> {
   readonly data: T | null;
   readonly cache: CacheMetadata;
+  readonly itemCaches?: ReadonlyMap<string, CacheMetadata>;
 }

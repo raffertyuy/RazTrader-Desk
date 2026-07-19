@@ -1,7 +1,7 @@
 # Repository Agent Instructions
 
 <!-- SPECKIT START -->
-**Active feature plan**: [`specs/007-unify-market-workspaces/plan.md`](specs/007-unify-market-workspaces/plan.md)
+**Active feature plan**: [`specs/006-ibkr-yahoo-hybrid/plan.md`](specs/006-ibkr-yahoo-hybrid/plan.md)
 
 ## Delivery workflow: use the smallest safe path
 
@@ -131,18 +131,43 @@ workflow.
 
 ## Product and safety boundaries
 
-RazTrader Desk is a private, single-user, local-first watchlist and
-portfolio ledger. It is informational only: never add brokerage connectivity,
-order submission, automated trading, or wording that presents generated content
-as financial advice. The normal application must work without paid services,
-cloud authentication, or a cloud database.
+RazTrader Desk is a private, single-user, local-first watchlist and portfolio
+ledger. It is informational only. Optional read-only market-data and broker-data
+integrations may be added behind explicit server-only application ports when the
+active specification permits them. The normal application must still start and
+remain useful without a broker login, paid subscription, cloud authentication,
+or cloud database.
 
-Yahoo Finance access is server-only and isolated behind `MarketDataProvider`.
-Never call Yahoo from a client component, accept an arbitrary provider URL, make
-fixtures look live, or turn unavailable values into zero. Preserve source time,
-retrieval time, session, freshness, and stale/offline provenance. Normal tests
-must be deterministic and offline; the live-provider smoke is optional and
-separate.
+Never add order submission, order preview, order simulation, order reply,
+modification, cancellation, automated trading, or wording that presents generated
+content as financial advice. Never expose a generic broker passthrough endpoint.
+Broker account positions, balances, executions, or historical statements require
+a separately specified read-only or preview-and-confirm workflow and must never
+silently mutate `ledger_events`.
+
+Yahoo Finance and IBKR access are server-only and isolated behind typed provider
+or broker ports. Never call a provider or broker from a client component, accept
+an arbitrary provider URL, make fixtures look live, hide provider fallback, or
+turn unavailable values into zero. Preserve actual provider, source time,
+retrieval time, session, availability, freshness, and stale/offline/fallback
+provenance. Normal tests must be deterministic and offline; live provider or
+paper-account smokes are optional and separate.
+
+For Client Portal Gateway or another local broker process, require an exact
+loopback origin, scoped TLS handling, fixed read-only endpoint methods, bounded
+timeouts, redirects, pacing, and safe errors. Never request brokerage usernames,
+passwords, two-factor codes, cookies, tokens, or private headers. The market-data
+adapter may call only the exact vendor-required account preflight and session
+keepalive operations defined by the active feature contract; their bounded
+identifier-bearing bodies must be drained without parsing. Authentication
+status may transiently parse only allowlisted boolean fields from its bounded
+body and must map them to locally authored status text. These bodies and all
+unknown fields must never be retained, stored, logged, returned, cached, backed
+up, exported, or otherwise used. All other raw account identifiers, session
+identifiers, account properties, and raw response bodies remain prohibited.
+Process-wide TLS weakening is prohibited. Broker reads remain disabled in
+unauthenticated LAN mode unless a future reviewed authenticated design
+explicitly permits them.
 
 ## Financial and data invariants
 
@@ -171,14 +196,14 @@ separate.
 ## Repository map and commands
 
 The dependency direction is UI/transport -> application services and ports ->
-pure domain rules, with concrete SQLite/Yahoo/filesystem adapters at the outer
+pure domain rules, with concrete SQLite/provider/filesystem adapters at the outer
 edge. Important locations are:
 
 - `src/domain/`: pure accounting, indicators, imports, currency, validation, and
   portable schemas.
 - `src/application/`: use cases plus replaceable provider/repository/system ports.
-- `src/infrastructure/`: SQLite, migrations, repositories, cache, Yahoo/offline/
-  fixture adapters, and the server-only composition root.
+- `src/infrastructure/`: SQLite, migrations, repositories, cache, Yahoo/IBKR/
+  offline/fixture adapters, and the server-only composition root.
 - `src/app/api/v1/`: thin bounded HTTP adapters; `src/components/`: accessible UI.
 - `drizzle/`: reviewed additive migrations; `tests/`: unit, integration,
   contract, desktop browser, fixtures, and optional live smoke.
@@ -197,30 +222,30 @@ example, `npm run dev -- --port 3200` without a separate origin setting. Mutatio
 protection derives the target from the supported local runtime's fixed HTTP
 transport plus incoming `Host` authority and requires the browser `Origin` to
 match its scheme, host, and effective port exactly. It must not trust forwarded
-headers or a framework URL scheme rewritten from them. `dev:lan` and `start:lan` are explicit
-unauthenticated trusted-network diagnostics and must retain their warning.
-Development origins must remain limited to `localhost`, loopback, and current
-machine interface IPs without a wildcard; restart the development server after
-an interface address changes. Do not repeat `npm ci` for a change that leaves
-dependencies and the installed tree untouched.
+headers or a framework URL scheme rewritten from them. `dev:lan` and `start:lan`
+are explicit unauthenticated trusted-network diagnostics and must retain their
+warning. Development origins must remain limited to `localhost`, loopback, and
+current machine interface IPs without a wildcard; restart the development server
+after an interface address changes. Do not repeat `npm ci` for a change that
+leaves dependencies and the installed tree untouched.
 
 Use the delivery profile above and the non-duplicative command sets in
 `docs/testing.md`. The full release checklist remains in
 `docs/regression-test.md`; it is not required for a focused change. Development
-CSP may add `unsafe-eval` only for React/Next development tooling; production
-CSP must remain strict and exclude it. Use isolated temporary databases for
-tests. Do not run `drizzle-kit push`, hand-edit financial rows, copy an open
-SQLite database as the normal backup method, or hide a failed relevant gate.
+CSP may add `unsafe-eval` only for React/Next development tooling; production CSP
+must remain strict and exclude it. Use isolated temporary databases for tests.
+Do not run `drizzle-kit push`, hand-edit financial rows, copy an open SQLite
+database as the normal backup method, or hide a failed relevant gate.
 
 ## Security, desktop UI, and repository hygiene
 
 Every mutation must enforce bounded strict input, supported content type, and
-same-origin intent. Keep SQL parameterized, identifiers structured, provider
-hosts fixed, external URLs allowlisted, user/provider text sanitized, and public
-errors free of stacks, notes, secrets, request headers, and local paths. Local
-mode trusts the OS account; it does not provide encryption, authentication, or
-multi-user isolation. Hosted use requires a new threat model and per-user
-authentication/authorization before deployment.
+same-origin intent. Keep SQL parameterized, identifiers structured, provider and
+broker hosts fixed, external URLs allowlisted, user/provider text sanitized, and
+public errors free of stacks, notes, secrets, request headers, raw account IDs,
+upstream bodies, and local paths. Local mode trusts the OS account; it does not
+provide encryption, authentication, or multi-user isolation. Hosted use requires
+a new threat model and per-user authentication/authorization before deployment.
 
 The supported UI is a desktop workspace at 1280x720 CSS pixels or larger. Do not
 add mobile/tablet layouts, install prompts, a web-app manifest, an offline shell,
@@ -230,6 +255,7 @@ namespaced caches; it must never delete user data or unrelated origin storage.
 
 Never commit `.env*` (except `.env.example`), `.data/`, SQLite/WAL/SHM files,
 backups, exports, logs, coverage, Playwright reports/results, or real portfolio
-data. The checked-in CSV and market-data fixtures are deliberate synthetic test
-evidence. Update only the authoritative docs, contracts, and feature artifacts
-actually affected by a behavior change; do not rewrite historical evidence.
+or brokerage data. The checked-in CSV and market-data fixtures are deliberate
+synthetic test evidence. Update only the authoritative docs, contracts, and
+feature artifacts actually affected by a behavior change; do not rewrite
+historical evidence.
