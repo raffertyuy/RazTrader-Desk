@@ -54,6 +54,7 @@ export function providerStatusFromCaches(
     applicable.some(
       (cache) =>
         cache.lastError !== null ||
+        (cache.fallback !== null && cache.fallback !== undefined) ||
         cache.state === "CACHED" ||
         cache.state === "STALE" ||
         cache.state === "UNAVAILABLE",

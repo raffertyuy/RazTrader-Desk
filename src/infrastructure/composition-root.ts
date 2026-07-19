@@ -27,8 +27,12 @@ import {
   setDefaultImportPreviewService,
 } from "@/application/services/import-preview-service";
 import { LedgerService, setDefaultLedgerService } from "@/application/services/ledger-service";
-import { MarketDataService } from "@/application/services/market-data-service";
+import {
+  MarketDataService,
+  type MarketDataExecutor,
+} from "@/application/services/market-data-service";
 import { MarketWorkspaceService } from "@/application/services/market-workspace-service";
+import { RoutedMarketDataService } from "@/application/services/routed-market-data-service";
 import {
   PlanningService,
   setDefaultPlanningService,
@@ -55,10 +59,10 @@ import { MarketCacheRepository } from "./cache/market-cache-repository";
 import { getProcessDatabaseClient, type DatabaseClient } from "./db/client";
 import { OnlineSafetyBackup } from "./db/online-backup";
 import { FixtureMarketDataProvider } from "./market-data/fixtures/fixture-provider";
-import { HybridMarketDataProvider } from "./market-data/ibkr/hybrid-provider";
 import { IbkrGatewayClient } from "./market-data/ibkr/ibkr-gateway-client";
 import { IbkrMarketDataClient } from "./market-data/ibkr/ibkr-market-data-client";
 import { IbkrMarketDataProvider } from "./market-data/ibkr/ibkr-provider";
+import { IbkrRequestGovernor } from "./market-data/ibkr/ibkr-request-governor";
 import { OfflineMarketDataProvider } from "./market-data/offline-provider";
 import { SqliteQuoteReader } from "./market-data/sqlite-quote-reader";
 import { YahooMarketDataProvider } from "./market-data/yahoo/yahoo-provider";
@@ -79,7 +83,7 @@ export interface CompositionRoot {
   readonly marketCache: MarketCacheRepository;
   readonly assets: AssetRepository;
   readonly watchlist: WatchlistRepository;
-  readonly marketData: MarketDataService;
+  readonly marketData: MarketDataExecutor;
   readonly assetDetail: AssetDetailService;
   readonly marketWorkspace: MarketWorkspaceService;
   readonly quoteReader: SqliteQuoteReader;
@@ -112,7 +116,6 @@ function selectProvider(
   providers: {
     readonly yahoo: YahooMarketDataProvider;
     readonly ibkr: IbkrMarketDataProvider;
-    readonly hybrid: HybridMarketDataProvider;
   },
 ): MarketDataProvider {
   switch (config.marketDataMode) {
@@ -123,9 +126,9 @@ function selectProvider(
     case "offline":
       return new OfflineMarketDataProvider();
     case "ibkr":
-      return providers.ibkr;
+      return config.ibkr.enabled ? providers.ibkr : new OfflineMarketDataProvider("IBKR");
     case "hybrid":
-      return providers.hybrid;
+      return config.ibkr.enabled ? providers.ibkr : providers.yahoo;
     case "yahoo":
       return providers.yahoo;
   }
@@ -134,33 +137,63 @@ function selectProvider(
 function createCompositionRoot(): CompositionRoot {
   const config = loadConfig();
   const database = getProcessDatabaseClient({ databaseUrl: config.databaseUrl });
-  const gatewayClient = new IbkrGatewayClient(config.ibkr);
+  const ibkrRequestGovernor = new IbkrRequestGovernor();
+  const gatewayClient = new IbkrGatewayClient(config.ibkr, {
+    governor: ibkrRequestGovernor,
+  });
   const providerBindings = new ProviderBindingRepository(database);
   const yahooProvider = new YahooMarketDataProvider();
   const ibkrProvider = new IbkrMarketDataProvider({
-    client: new IbkrMarketDataClient(config.ibkr),
+    client: new IbkrMarketDataClient(config.ibkr, {
+      governor: ibkrRequestGovernor,
+    }),
     bindings: providerBindings,
-  });
-  const hybridProvider = new HybridMarketDataProvider({
-    ibkr: ibkrProvider,
-    yahoo: yahooProvider,
   });
   const provider = selectProvider(config, {
     yahoo: yahooProvider,
     ibkr: ibkrProvider,
-    hybrid: hybridProvider,
   });
   const marketCache = new MarketCacheRepository(database);
   const assets = new AssetRepository(database);
   const watchlist = new WatchlistRepository(database);
-  const marketData = new MarketDataService({ cache: marketCache, provider });
+  const yahooMarketData = new MarketDataService({
+    cache: marketCache,
+    provider: yahooProvider,
+  });
+  const ibkrMarketData = new MarketDataService({
+    cache: marketCache,
+    provider: ibkrProvider,
+  });
+  let marketData: MarketDataExecutor;
+  switch (config.marketDataMode) {
+    case "yahoo":
+      marketData = yahooMarketData;
+      break;
+    case "hybrid":
+      marketData = config.ibkr.enabled
+        ? new RoutedMarketDataService({
+            ibkr: ibkrMarketData,
+            yahoo: yahooMarketData,
+          })
+        : yahooMarketData;
+      break;
+    case "ibkr":
+      marketData = config.ibkr.enabled
+        ? ibkrMarketData
+        : new MarketDataService({ cache: marketCache, provider });
+      break;
+    case "fixture":
+    case "offline":
+      marketData = new MarketDataService({ cache: marketCache, provider });
+      break;
+  }
   const assetDetail = new AssetDetailService(marketData);
   const marketWorkspace = new MarketWorkspaceService({
     assetDetail,
     assets,
     marketData,
   });
-  const quoteReader = new SqliteQuoteReader(database);
+  const quoteReader = new SqliteQuoteReader(database, Date.now, config.marketDataMode);
   const ledgerRepository = new LedgerRepository(database);
   const preferencesRepository = new PreferencesRepository(database);
   const planningRepository = new PlanningRepository(database);
@@ -222,6 +255,7 @@ function createCompositionRoot(): CompositionRoot {
   const ibkrDiagnosticsService = new IbkrDiagnosticsService({
     client: gatewayClient,
     marketDataMode: config.marketDataMode,
+    marketDataPrivacyBlocked: true,
   });
 
   setDefaultWatchlistService(watchlistService);

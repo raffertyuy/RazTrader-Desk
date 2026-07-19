@@ -23,5 +23,4 @@ export interface IbkrConnectionStatus {
 
 export interface IbkrGatewayPort {
   getConnectionStatus(signal?: AbortSignal): Promise<IbkrConnectionStatus>;
-  keepSessionAlive(signal?: AbortSignal): Promise<boolean>;
 }

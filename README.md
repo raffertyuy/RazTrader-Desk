@@ -5,10 +5,11 @@ investor. It tracks US and Singapore shares and ETFs plus forex pairs, keeps an 
 buy/sell/snapshot audit trail, imports existing positions from CSV, and shows
 provider-sourced market context without requiring a cloud account or paid data service.
 
-The application is informational only. It can optionally read market data from a locally
-authenticated Interactive Brokers Client Portal Gateway, but it never places, previews, modifies,
-or cancels orders and does not provide financial advice. Yahoo Finance data remains unofficial,
-may be delayed or incomplete, and has no availability guarantee.
+The application is informational only. It includes optional local Interactive Brokers Client
+Portal Gateway diagnostics and a read-only market-data adapter, currently held fail-closed at a
+documented privacy boundary. It never places, previews, modifies, or cancels orders and does not
+provide financial advice. Yahoo Finance data remains unofficial, may be delayed or incomplete, and
+has no availability guarantee.
 
 ## What is included
 
@@ -36,9 +37,10 @@ may be delayed or incomplete, and has no availability guarantee.
 
 No cloud database, API key, login, broker account, or paid service is required for normal
 Yahoo/offline operation. Internet access is needed for the first dependency/browser install and
-for optional live data. Hybrid/IBKR mode additionally requires the official Client Portal Gateway,
-a suitable Java runtime, and an interactive local IBKR login with two-factor authentication.
-Normal automated tests use deterministic fixtures.
+for optional live data. Hybrid mode starts without an IBKR installation and falls back to Yahoo.
+Future authenticated IBKR validation additionally requires the official Client Portal Gateway, a
+suitable Java runtime, and an interactive local login with two-factor authentication. Normal
+automated tests use deterministic fixtures.
 
 ## First local start
 
@@ -170,6 +172,13 @@ positions are recomputed from ledger events; there is no editable `positions` ta
   normalized cache entries may be used with honest stale/unavailable labels.
 - `fixture`: deterministic tests only, protected by the explicit guard described above.
 
+Authenticated IBKR quote, FX, and chart reads are currently held fail-closed. The Client Portal API
+requires an account bootstrap response before those requests, while the current feature privacy
+requirement forbids RazTrader from requesting or receiving a raw account identifier. Hybrid mode
+therefore uses an honestly labelled Yahoo fallback and strict `ibkr` mode reports the capability as
+unavailable until that requirement conflict is resolved. Gateway reachability and login diagnostics
+remain available. See [Interactive Brokers local setup](docs/ibkr-local-setup.md).
+
 Missing market values remain unavailable; they are never changed to zero. Source time,
 retrieval time, session, and cache freshness have different meanings. Read
 [data sources](docs/data-sources.md) and [market-data caching](docs/market-data-caching.md)
@@ -281,8 +290,10 @@ so, and they default to port 3000. Open the machine's actual IP-literal URL, for
 `http://192.168.1.23:3000`; no separate application-origin setting is required. During
 development, Next.js admits only `localhost`, loopback, and IP addresses present on the machine
 when the server starts for its internal resources and WebSocket. Restart `dev:lan` after an
-interface address changes. Do not add public port forwarding. The future hosted design requires
-real authentication and authorization; see [future hosting](docs/future-hosting.md).
+interface address changes. IBKR access is automatically disabled in LAN mode: `hybrid` uses Yahoo
+directly and strict `ibkr` remains unavailable. Do not add public port forwarding. The future
+hosted design requires real authentication and authorization; see
+[future hosting](docs/future-hosting.md).
 
 ## Tests and release checks
 
@@ -355,6 +366,7 @@ and [the regression guide](docs/regression-test.md) for concise manual release c
 
 - [Architecture](docs/architecture.md)
 - [Data sources](docs/data-sources.md)
+- [Interactive Brokers local setup](docs/ibkr-local-setup.md)
 - [Market-data caching](docs/market-data-caching.md)
 - [Database schema](docs/database-schema.md)
 - [Ledger accounting](docs/ledger-accounting.md)

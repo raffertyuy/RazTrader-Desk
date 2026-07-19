@@ -8,9 +8,20 @@
 
 Add optional, read-only Interactive Brokers Client Portal Gateway support without replacing Yahoo Finance or making a broker connection a startup requirement. The first milestone introduces hybrid and strict IBKR modes, a safe gateway diagnostics boundary, per-capability provider routing, additive external provider bindings, and IBKR-preferred quotes, FX, and charts through one year. Yahoo continues to own research capabilities and long-range charts.
 
+**Current implementation hold (2026-07-19):** Client Portal requires an
+`/iserver/accounts` bootstrap before market-data snapshots and returns raw account identifiers.
+That vendor contract conflicts with QR-002. The production adapter therefore excludes
+`/iserver/accounts` and `/tickle`, fails closed before snapshot/history reads, and keeps hybrid
+Yahoo fallback operational. Authenticated IBKR completion requires a product-owner privacy
+decision and is not part of the verified local result.
+
 ## Constitution and governance check
 
 This feature changes an external-provider trust boundary and adds optional brokerage connectivity. It therefore uses the Full Spec Kit profile. Before production code is considered complete, the constitution and live `AGENTS.md` product boundary must be amended to permit optional read-only broker data while continuing to prohibit order submission, simulation, cancellation, automated trading, mandatory broker login, and paid-service dependency.
+
+That governance amendment is complete in constitution version `3.1.0`, and the live `AGENTS.md`
+boundary is reconciled. It permits optional read-only broker market data but does not resolve the
+separate QR-002 conflict described above.
 
 The feature preserves:
 

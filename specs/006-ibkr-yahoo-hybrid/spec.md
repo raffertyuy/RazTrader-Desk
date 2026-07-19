@@ -4,11 +4,23 @@
 
 **Created**: 2026-07-18
 
-**Status**: In implementation
+**Status**: In implementation — blocked on vendor bootstrap/privacy decision
 
 **Input**: User description: "Use the best balance of Interactive Brokers and Yahoo Finance, implement it remotely in the GitHub repository, and keep the app local-first and testable while I am using ChatGPT from my mobile phone."
 
 ## Clarifications
+
+### Local verification 2026-07-19
+
+- Official Client Portal behavior requires `/iserver/accounts` before market-data snapshots, and
+  the response contains raw account identifiers. This conflicts with QR-002's prohibition on even
+  requesting or receiving such an identifier.
+- Until the product owner explicitly changes QR-002 or selects a different vendor contract, the
+  production adapter MUST exclude `/iserver/accounts` and `/tickle`, fail closed before snapshot or
+  history reads, use explicit Yahoo fallback only in `hybrid`, and keep strict `ibkr` unavailable.
+- Deterministic adapter behavior, local startup, diagnostics, fallback, and provider provenance can
+  be completed independently. Authenticated US/SGX/FX validation and User Story 2 remain incomplete
+  and MUST NOT be claimed as passing.
 
 ### Session 2026-07-18
 

@@ -19,7 +19,7 @@ import type {
 import { AppError } from "@/lib/api/errors";
 
 import { AssetDetailService } from "./asset-detail-service";
-import { MarketDataService } from "./market-data-service";
+import type { MarketDataExecutor } from "./market-data-service";
 
 export const chartRanges = [
   "ONE_MONTH",
@@ -37,7 +37,7 @@ export type RefreshSection =
 
 export interface MarketWorkspaceDependencies {
   readonly assets: AssetRepositoryPort;
-  readonly marketData: MarketDataService;
+  readonly marketData: MarketDataExecutor;
   readonly assetDetail?: AssetDetailService;
   readonly clock?: Clock;
 }
@@ -181,6 +181,7 @@ export function toCacheMetadataDto(cache: CacheMetadata): CacheMetadataDto {
     ageSeconds: cache.ageSeconds,
     revalidating: cache.revalidating,
     lastError,
+    fallback: cache.fallback ?? null,
   };
 }
 
@@ -229,14 +230,25 @@ export function quoteSection(
   result: CachedResult<ReadonlyMap<string, ProviderItemResult<NormalizedQuote>>>,
   providerSymbol: string,
 ): QuoteSectionDto {
+  const cache = result.itemCaches?.get(providerSymbol) ?? result.cache;
   const item = result.data?.get(providerSymbol) ?? null;
   if (item === null) {
-    return { cache: toCacheMetadataDto(result.cache), data: null };
+    return { cache: toCacheMetadataDto(cache), data: null };
   }
   if (!item.ok) {
-    return { cache: cacheWithFailure(result.cache, item.failure), data: null };
+    return { cache: cacheWithFailure(cache, item.failure), data: null };
   }
-  return { cache: toCacheMetadataDto(result.cache), data: toQuoteDto(item.value) };
+  return {
+    cache: toCacheMetadataDto({
+      ...cache,
+      provider: item.value.provider,
+      sourceLabel: item.value.sourceLabel,
+      sourceTimestamp: item.value.sourceTimestamp,
+      session: item.value.session,
+      fallback: item.value.fallback ?? cache.fallback ?? null,
+    }),
+    data: toQuoteDto(item.value),
+  };
 }
 
 function providerRef(asset: AssetRecord): ProviderAssetRef {
@@ -388,6 +400,7 @@ export class MarketWorkspaceService {
     const now = this.clock.now();
     const period = periodForRange("ONE_YEAR", now);
     const detail = await this.detail.getDetail({
+      assetId: asset.id,
       asset: providerRef(asset),
       chart: { ...period, includeEvents: true, includePrePost: false, interval: "1d" },
       newsLimit: 20,

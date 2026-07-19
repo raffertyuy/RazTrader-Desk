@@ -21,15 +21,22 @@ for (const path of [
 }
 
 await update("src/lib/client/contracts/market-data.ts", (source) => {
-  let next = source
-    .replace(
-      'export type MarketDataProvider = "YAHOO" | "FIXTURE";',
-      'export type MarketDataProvider = "YAHOO" | "IBKR" | "FIXTURE";',
-    )
-    .replace(
-      '  | "RATE_LIMITED"',
-      '  | "AUTHENTICATION_REQUIRED"\n  | "ENTITLEMENT_REQUIRED"\n  | "AMBIGUOUS_CONTRACT"\n  | "MAINTENANCE"\n  | "RATE_LIMITED"',
-    );
+  let next = source.replace(
+    'export type MarketDataProvider = "YAHOO" | "FIXTURE";',
+    'export type MarketDataProvider = "YAHOO" | "IBKR" | "FIXTURE";',
+  );
+  for (const issueCode of [
+    "AUTHENTICATION_REQUIRED",
+    "ENTITLEMENT_REQUIRED",
+    "AMBIGUOUS_CONTRACT",
+    "PRIVACY_BLOCKED",
+    "MAINTENANCE",
+  ]) {
+    const line = `  | "${issueCode}"`;
+    if (!next.includes(line)) {
+      next = next.replace('  | "RATE_LIMITED"', `${line}\n  | "RATE_LIMITED"`);
+    }
+  }
   if (!next.includes("export interface ProviderFallbackDto")) {
     next = next.replace(
       "export interface CacheMetadataDto {",

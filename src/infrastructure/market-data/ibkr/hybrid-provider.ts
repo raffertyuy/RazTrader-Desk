@@ -70,6 +70,8 @@ function fallbackReason(failure: ProviderFailure): string {
       return "IBKR_ENTITLEMENT_REQUIRED";
     case "AMBIGUOUS_CONTRACT":
       return "IBKR_CONTRACT_AMBIGUOUS";
+    case "PRIVACY_BLOCKED":
+      return "IBKR_PRIVACY_REVIEW_REQUIRED";
     case "NOT_FOUND":
     case "NO_DATA":
     case "UNSUPPORTED_ASSET":

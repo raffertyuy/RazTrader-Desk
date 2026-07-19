@@ -10,17 +10,11 @@ import { loadConfig } from "@/lib/config/env";
 
 const NOW = new Date("2026-07-18T12:00:00.000Z");
 
-function transport(
-  response: IbkrGatewayResponse | Error,
-  keepAliveResponse: IbkrGatewayResponse = { status: 200, retryAfter: null, body: {} },
-): IbkrGatewayTransport {
+function transport(response: IbkrGatewayResponse | Error): IbkrGatewayTransport {
   return {
     async readAuthenticationStatus() {
       if (response instanceof Error) throw response;
       return response;
-    },
-    async keepAlive() {
-      return keepAliveResponse;
     },
   };
 }
@@ -47,10 +41,6 @@ describe("IBKR Client Portal Gateway diagnostics", () => {
           calls += 1;
           throw new Error("must not run");
         },
-        async keepAlive() {
-          calls += 1;
-          throw new Error("must not run");
-        },
       },
     });
 
@@ -60,7 +50,6 @@ describe("IBKR Client Portal Gateway diagnostics", () => {
       checkedAt: NOW.toISOString(),
       loginUrl: null,
     });
-    await expect(instance.keepSessionAlive()).resolves.toBe(false);
     expect(calls).toBe(0);
   });
 
@@ -139,5 +128,26 @@ describe("IBKR Client Portal Gateway diagnostics", () => {
     await expect(
       new IbkrDiagnosticsService({ client: gateway, marketDataMode: "ibkr" }).getStatus(),
     ).resolves.toMatchObject({ state: "GATEWAY_UNREACHABLE", fallbackActive: false });
+  });
+
+  it("does not present an authenticated gateway as market-data ready while bootstrap is blocked", async () => {
+    const gateway = client({
+      status: 200,
+      retryAfter: null,
+      body: { authenticated: true, connected: true },
+    });
+
+    await expect(
+      new IbkrDiagnosticsService({
+        client: gateway,
+        marketDataMode: "hybrid",
+        marketDataPrivacyBlocked: true,
+      }).getStatus(),
+    ).resolves.toMatchObject({
+      state: "UNKNOWN",
+      authenticated: true,
+      fallbackActive: true,
+      safeMessage: expect.stringMatching(/privacy review/i),
+    });
   });
 });

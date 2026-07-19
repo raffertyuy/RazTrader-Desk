@@ -130,7 +130,8 @@ and `start:lan` commands are the only normal entry points that bind `0.0.0.0:300
 development, Next.js internal-resource origins are limited to `localhost`, loopback, and exact IP
 addresses present on the machine when the process starts, including bracketed IPv6 hostname
 forms. There is no wildcard or arbitrary DNS allowance, and an interface-address change requires
-restarting the development server.
+restarting the development server. The LAN entry points also set an explicit runtime flag that
+disables IBKR reads; hybrid mode uses Yahoo directly and strict `ibkr` remains unavailable.
 
 ## Important data flows
 
@@ -138,22 +139,24 @@ restarting the development server.
 
 ```text
 asset ID / structured request
-  -> MarketDataService cache key
-  -> valid fresh normalized SQLite payload? return labeled cache
-  -> join process singleflight
-  -> selected MarketDataProvider
-  -> Yahoo normalizer / fixture / offline failure
-  -> persist success or failure metadata
+  -> capability/range route
+  -> provider-specific MarketDataService cache key
+  -> valid same-provider normalized SQLite payload? return labeled cache
+  -> join provider-specific process singleflight
+  -> selected Yahoo / IBKR / fixture / offline adapter
+  -> persist success or safe failure metadata in that provider's cache row
+  -> optional routed fallback through the other provider's independent service
   -> return fresh, stale fallback, or unavailable
 ```
 
 Only `YahooMarketDataProvider` imports `yahoo-finance2`. `IbkrMarketDataProvider` calls the
-fixed loopback Client Portal Gateway through typed read-only infrastructure clients, while
-`HybridMarketDataProvider` routes capabilities and preserves the provider that actually supplied
-each normalized value. It accepts validated symbols, not
-URLs. Raw Yahoo objects, cookies, crumbs, response bodies, and errors do not cross the
-normalizer. A failed attempt updates failure/backoff metadata but does not erase the last
-successful payload.
+fixed loopback Client Portal Gateway through typed read-only infrastructure clients.
+`RoutedMarketDataService` routes above separate Yahoo and IBKR `MarketDataService` instances, so
+fallback never overwrites or relabels another provider's cache row. The IBKR production transport
+currently fails closed before vendor-required account bootstrap because QR-002 prohibits receiving
+its raw account identifier. It accepts validated symbols, not URLs. Raw provider objects, cookies,
+crumbs, response bodies, and errors do not cross a normalizer. A failed attempt updates
+failure/backoff metadata but does not erase the last successful payload.
 
 ### Ledger and portfolio
 

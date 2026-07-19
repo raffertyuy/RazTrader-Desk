@@ -70,6 +70,12 @@ export function WatchlistRail({
             <dd>{quote.cache.lastError.message}</dd>
           </div>
         )}
+        {quote.cache.fallback === null || quote.cache.fallback === undefined ? null : (
+          <div>
+            <dt>Fallback</dt>
+            <dd>{quote.cache.fallback.reasonCode.replaceAll("_", " ").toLowerCase()}</dd>
+          </div>
+        )}
       </dl>
       <p className={styles.railNote}>Market values can be delayed, stale, or unavailable.</p>
     </aside>

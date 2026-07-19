@@ -3,6 +3,8 @@ import { request as httpsRequest } from "node:https";
 import type { IbkrConnectionStatus, IbkrGatewayPort } from "@/application/ports/ibkr-gateway";
 import type { IbkrRuntimeConfig } from "@/lib/config/env";
 
+import { IbkrRequestGovernor, type IbkrRequestGate } from "./ibkr-request-governor";
+
 if (typeof window !== "undefined") {
   throw new Error("The IBKR gateway client is server-only.");
 }
@@ -15,7 +17,6 @@ export interface IbkrGatewayResponse {
 
 export interface IbkrGatewayTransport {
   readAuthenticationStatus(signal: AbortSignal): Promise<IbkrGatewayResponse>;
-  keepAlive(signal: AbortSignal): Promise<IbkrGatewayResponse>;
 }
 
 const MAX_RESPONSE_BYTES = 64 * 1_024;
@@ -59,10 +60,7 @@ function maintenanceMessage(message: string): boolean {
 class NodeIbkrGatewayTransport implements IbkrGatewayTransport {
   public constructor(private readonly config: IbkrRuntimeConfig) {}
 
-  private request(
-    path: "/iserver/auth/status" | "/tickle",
-    signal: AbortSignal,
-  ): Promise<IbkrGatewayResponse> {
+  private request(path: "/iserver/auth/status", signal: AbortSignal): Promise<IbkrGatewayResponse> {
     const url = new URL(`${this.config.baseUrl}${path}`);
     if (url.origin !== this.config.origin) {
       throw new Error("IBKR_ORIGIN_MISMATCH");
@@ -122,10 +120,6 @@ class NodeIbkrGatewayTransport implements IbkrGatewayTransport {
   public readAuthenticationStatus(signal: AbortSignal): Promise<IbkrGatewayResponse> {
     return this.request("/iserver/auth/status", signal);
   }
-
-  public keepAlive(signal: AbortSignal): Promise<IbkrGatewayResponse> {
-    return this.request("/tickle", signal);
-  }
 }
 
 function publicStatus(
@@ -144,13 +138,19 @@ function publicStatus(
 export class IbkrGatewayClient implements IbkrGatewayPort {
   private readonly transport: IbkrGatewayTransport;
   private readonly now: () => Date;
+  private readonly governor: IbkrRequestGate;
 
   public constructor(
     private readonly config: IbkrRuntimeConfig,
-    options: { readonly transport?: IbkrGatewayTransport; readonly now?: () => Date } = {},
+    options: {
+      readonly transport?: IbkrGatewayTransport;
+      readonly now?: () => Date;
+      readonly governor?: IbkrRequestGate;
+    } = {},
   ) {
     this.transport = options.transport ?? new NodeIbkrGatewayTransport(config);
     this.now = options.now ?? (() => new Date());
+    this.governor = options.governor ?? new IbkrRequestGovernor();
   }
 
   public async getConnectionStatus(
@@ -171,6 +171,7 @@ export class IbkrGatewayClient implements IbkrGatewayPort {
     }
 
     try {
+      await this.governor.acquire(signal);
       const response = await this.transport.readAuthenticationStatus(signal);
       if (response.status === 429) {
         return publicStatus(
@@ -270,18 +271,6 @@ export class IbkrGatewayClient implements IbkrGatewayPort {
         },
         now,
       );
-    }
-  }
-
-  public async keepSessionAlive(
-    signal: AbortSignal = AbortSignal.timeout(5_000),
-  ): Promise<boolean> {
-    if (!this.config.enabled) return false;
-    try {
-      const response = await this.transport.keepAlive(signal);
-      return response.status >= 200 && response.status < 300;
-    } catch {
-      return false;
     }
   }
 }

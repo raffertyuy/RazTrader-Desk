@@ -9,6 +9,7 @@ import type {
   ProviderRequestContext,
 } from "@/domain/market-data/types";
 import { HybridMarketDataProvider } from "@/infrastructure/market-data/ibkr/hybrid-provider";
+import { IbkrMarketDataPrivacyError } from "@/infrastructure/market-data/ibkr/ibkr-market-data-client";
 import { IbkrMarketDataProvider } from "@/infrastructure/market-data/ibkr/ibkr-provider";
 
 const NOW = "2026-07-18T12:00:00.000Z";
@@ -61,6 +62,18 @@ const AAPL_SNAPSHOT = [
     _updated: Date.parse(NOW),
   },
 ];
+
+function historyBars(count: number) {
+  const start = Date.parse("2026-01-01T00:00:00.000Z");
+  return Array.from({ length: count }, (_, index) => ({
+    t: start + index * 60_000,
+    o: 100,
+    h: 102,
+    l: 99,
+    c: 101,
+    v: 1_000,
+  }));
+}
 
 function capabilities(provider: "YAHOO" | "IBKR"): ProviderCapabilities {
   return {
@@ -225,6 +238,38 @@ describe("IBKR market-data provider", () => {
     ]);
   });
 
+  it("does not trust a non-IBKR numeric provider ID as a conid", async () => {
+    const searchedSymbols: string[] = [];
+    const requestedConids: string[][] = [];
+    const provider = new IbkrMarketDataProvider({
+      client: {
+        async searchContracts(symbol) {
+          searchedSymbols.push(symbol);
+          return AAPL_CONTRACT;
+        },
+        async getSnapshots(conids) {
+          requestedConids.push([...conids]);
+          return AAPL_SNAPSHOT;
+        },
+        async getHistory() {
+          return { data: [] };
+        },
+      },
+    });
+
+    const result = await provider.getQuotes(
+      [{ provider: "YAHOO", providerId: "999999", providerSymbol: "AAPL" }],
+      context,
+    );
+
+    expect(searchedSymbols).toEqual(["AAPL"]);
+    expect(requestedConids).toEqual([["265598"]]);
+    expect(result.get("AAPL")).toMatchObject({
+      ok: true,
+      value: { provider: "IBKR", providerId: "265598" },
+    });
+  });
+
   it("normalizes an SGX ETF and USD/SGD FX pair", async () => {
     const sgProvider = new IbkrMarketDataProvider({
       client: client({
@@ -287,6 +332,37 @@ describe("IBKR market-data provider", () => {
     });
   });
 
+  it("rejects an unsupported contract shape instead of guessing a binding", async () => {
+    const provider = new IbkrMarketDataProvider({
+      client: client({
+        contracts: [
+          {
+            conid: "999999",
+            symbol: "AAPL",
+            companyName: "Apple option",
+            secType: "OPT",
+            currency: "USD",
+            description: "NASDAQ; USD",
+          },
+        ],
+      }),
+    });
+
+    const result = await provider.getQuotes(
+      [{ provider: "YAHOO", providerSymbol: "AAPL" }],
+      context,
+    );
+
+    expect(result.get("AAPL")).toMatchObject({
+      ok: false,
+      failure: {
+        code: "NOT_FOUND",
+        provider: "IBKR",
+        safeMessage: "IBKR returned no matching supported contract.",
+      },
+    });
+  });
+
   it("refuses ambiguous contracts and reports missing entitlements", async () => {
     const ambiguous = new IbkrMarketDataProvider({
       client: client({
@@ -315,6 +391,35 @@ describe("IBKR market-data provider", () => {
     expect(noEntitlement.get("AAPL")).toMatchObject({
       ok: false,
       failure: { code: "ENTITLEMENT_REQUIRED" },
+    });
+  });
+
+  it("reports the privacy-blocked market-data bootstrap without attempting a fallback label", async () => {
+    const provider = new IbkrMarketDataProvider({
+      client: {
+        async searchContracts() {
+          return AAPL_CONTRACT;
+        },
+        async getSnapshots() {
+          throw new IbkrMarketDataPrivacyError();
+        },
+        async getHistory() {
+          throw new IbkrMarketDataPrivacyError();
+        },
+      },
+    });
+
+    const result = await provider.getQuotes(
+      [{ provider: "YAHOO", providerSymbol: "AAPL" }],
+      context,
+    );
+    expect(result.get("AAPL")).toMatchObject({
+      ok: false,
+      failure: {
+        code: "PRIVACY_BLOCKED",
+        provider: "IBKR",
+        retryable: false,
+      },
     });
   });
 
@@ -351,6 +456,37 @@ describe("IBKR market-data provider", () => {
       expect.objectContaining({ time: "2026-07-17T00:00:00.000Z", close: "232" }),
     ]);
     expect(chart.dividends).toEqual([]);
+  });
+
+  it("accepts 1,000 history points and rejects 1,001", async () => {
+    const request = {
+      provider: "YAHOO" as const,
+      providerSymbol: "AAPL",
+      period1: "2026-01-01T00:00:00.000Z",
+      period2: "2026-01-08T00:00:00.000Z",
+      interval: "1d" as const,
+      includePrePost: false,
+      includeEvents: false,
+    };
+    const bounded = new IbkrMarketDataProvider({
+      client: client({
+        contracts: AAPL_CONTRACT,
+        history: { mdAvailability: "R", data: historyBars(1_000) },
+      }),
+    });
+    const boundedChart = await bounded.getChart(request, context);
+    expect(boundedChart.provider).toBe("IBKR");
+    expect(boundedChart.bars).toHaveLength(1_000);
+
+    const oversized = new IbkrMarketDataProvider({
+      client: client({
+        contracts: AAPL_CONTRACT,
+        history: { mdAvailability: "R", data: historyBars(1_001) },
+      }),
+    });
+    await expect(oversized.getChart(request, context)).rejects.toMatchObject({
+      failure: { code: "INVALID_REQUEST", provider: "IBKR" },
+    });
   });
 });
 

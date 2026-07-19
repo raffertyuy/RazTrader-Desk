@@ -11,20 +11,25 @@ export class IbkrDiagnosticsService {
     private readonly dependencies: {
       readonly client: IbkrGatewayPort;
       readonly marketDataMode: MarketDataMode;
+      readonly marketDataPrivacyBlocked?: boolean;
     },
   ) {}
 
   public async getStatus(signal?: AbortSignal): Promise<IbkrDiagnosticsDto> {
     const status = await this.dependencies.client.getConnectionStatus(signal);
+    const privacyBlocked =
+      this.dependencies.marketDataPrivacyBlocked === true && status.state === "AUTHENTICATED";
     return {
       ...status,
+      state: privacyBlocked ? "UNKNOWN" : status.state,
+      safeMessage: privacyBlocked
+        ? "The gateway is authenticated, but IBKR market data is disabled pending privacy review."
+        : status.safeMessage,
       fallbackActive:
-        this.dependencies.marketDataMode === "hybrid" && status.state !== "AUTHENTICATED",
+        this.dependencies.marketDataMode === "hybrid" &&
+        (privacyBlocked || status.state !== "AUTHENTICATED") &&
+        status.state !== "DISABLED",
     };
-  }
-
-  public async keepAlive(signal?: AbortSignal): Promise<boolean> {
-    return this.dependencies.client.keepSessionAlive(signal);
   }
 }
 

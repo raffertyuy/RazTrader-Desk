@@ -31,6 +31,7 @@ import type {
 
 import {
   IbkrHttpError,
+  IbkrMarketDataPrivacyError,
   type IbkrMarketDataClient,
   type IbkrSecurityType,
 } from "./ibkr-market-data-client";
@@ -175,6 +176,13 @@ function classifyFailure(error: unknown, context: ProviderRequestContext): Provi
   if (error instanceof MarketDataProviderError) return error.failure;
   if (context.signal.aborted) {
     return failure("CANCELLED", context, "The IBKR market-data request was cancelled.");
+  }
+  if (error instanceof IbkrMarketDataPrivacyError) {
+    return failure(
+      "PRIVACY_BLOCKED",
+      context,
+      "IBKR market data is disabled pending a privacy-compatible session bootstrap.",
+    );
   }
   if (error instanceof IbkrHttpError) {
     if (error.status === 401) {
@@ -565,6 +573,7 @@ export class IbkrMarketDataProvider implements MarketDataProvider {
     context: ProviderRequestContext,
   ): Promise<ResolvedContract> {
     if (
+      asset.provider === "IBKR" &&
       asset.providerId !== undefined &&
       asset.providerId !== null &&
       CONID_PATTERN.test(asset.providerId)

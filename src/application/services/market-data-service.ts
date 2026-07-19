@@ -63,6 +63,13 @@ export interface MarketDataReadOptions {
   readonly assetId?: string | null;
 }
 
+export interface MarketDataExecutor {
+  execute<C extends MarketDataCapability>(
+    request: ProviderRequestFor<C>,
+    options?: MarketDataReadOptions,
+  ): Promise<CachedResult<ProviderDataFor<C>>>;
+}
+
 export interface MarketDataServiceDependencies {
   readonly provider: MarketDataProvider;
   readonly cache: MarketCacheRepository;
@@ -194,6 +201,56 @@ function dataSource(data: unknown): {
   };
 }
 
+function assertProviderIntegrity(
+  capability: MarketDataCapability,
+  data: unknown,
+  expectedProvider: ProviderName,
+): void {
+  const actualProviders: ProviderName[] = [];
+  if (capability === "QUOTE" && data instanceof Map) {
+    for (const item of data.values()) {
+      if (item !== null && typeof item === "object" && "ok" in item) {
+        const result = item as ProviderItemResult<NormalizedQuote>;
+        actualProviders.push(result.ok ? result.value.provider : result.failure.provider);
+      }
+    }
+  } else if (Array.isArray(data)) {
+    for (const item of data) {
+      if (item !== null && typeof item === "object") {
+        const actual = providerName((item as Record<string, unknown>).provider);
+        if (actual !== null) actualProviders.push(actual);
+      }
+    }
+  } else if (data !== null && typeof data === "object") {
+    const actual = providerName((data as Record<string, unknown>).provider);
+    if (actual !== null) actualProviders.push(actual);
+  }
+  if (actualProviders.some((actual) => actual !== expectedProvider)) {
+    throw new TypeError("Market-data provider returned data with inconsistent provenance.");
+  }
+}
+
+function quoteFailure(
+  data: unknown,
+  provider: ProviderName,
+  attemptedAt: string,
+): ProviderFailure | null {
+  if (!(data instanceof Map)) return null;
+  const results = [...data.values()] as ProviderItemResult<NormalizedQuote>[];
+  if (results.some((result) => result.ok)) return null;
+  const failure = results.find((result) => !result.ok);
+  return failure !== undefined && !failure.ok
+    ? failure.failure
+    : {
+        code: "NO_DATA",
+        occurredAt: attemptedAt,
+        provider,
+        retryable: false,
+        retryAfterSeconds: null,
+        safeMessage: "The market-data provider returned no quote.",
+      };
+}
+
 function millisecondsToInstant(value: number | null): string | null {
   return value === null ? null : new Date(value).toISOString();
 }
@@ -254,7 +311,7 @@ function unknownFailure(
   };
 }
 
-export class MarketDataService {
+export class MarketDataService implements MarketDataExecutor {
   private readonly provider: MarketDataProvider;
   private readonly cache: MarketCacheRepository;
   private readonly clock: Clock;
@@ -330,6 +387,11 @@ export class MarketDataService {
     try {
       const response = await this.loadProvider(request, options);
       const data = response.data as ProviderDataFor<C>;
+      assertProviderIntegrity(request.capability, data, this.provider.name);
+      if (request.capability === "QUOTE") {
+        const failure = quoteFailure(data, this.provider.name, this.clock.now().toISOString());
+        if (failure !== null) throw new MarketDataProviderError(failure);
+      }
       const source = dataSource(data);
       const ttlMs = options.ttlMs ?? defaultTtl(request.capability);
       if (!Number.isSafeInteger(ttlMs) || ttlMs < 0) {
@@ -359,8 +421,13 @@ export class MarketDataService {
         previous?.payload !== undefined &&
         options.allowStale !== false
       ) {
-        const stale = deserialize(request.capability, previous.payload) as ProviderDataFor<C>;
-        return { cache: metadata(failedRecord, stale, "STALE", nowMs), data: stale };
+        try {
+          const stale = deserialize(request.capability, previous.payload) as ProviderDataFor<C>;
+          assertProviderIntegrity(request.capability, stale, this.provider.name);
+          return { cache: metadata(failedRecord, stale, "STALE", nowMs), data: stale };
+        } catch {
+          await this.cache.delete(key);
+        }
       }
       return { cache: metadata(failedRecord, null, "UNAVAILABLE", nowMs), data: null };
     }
@@ -383,9 +450,11 @@ export class MarketDataService {
     if (cached?.payload !== null && cached?.payload !== undefined) {
       try {
         data = deserialize(request.capability, cached.payload) as ProviderDataFor<C>;
+        assertProviderIntegrity(request.capability, data, this.provider.name);
       } catch {
         await this.cache.delete(key);
         cached = null;
+        data = null;
       }
     }
 

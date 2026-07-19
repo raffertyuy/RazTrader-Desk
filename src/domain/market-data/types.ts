@@ -225,6 +225,7 @@ export type ProviderFailureCode =
   | "AUTHENTICATION_REQUIRED"
   | "ENTITLEMENT_REQUIRED"
   | "AMBIGUOUS_CONTRACT"
+  | "PRIVACY_BLOCKED"
   | "MAINTENANCE"
   | "RATE_LIMITED"
   | "TIMEOUT"
@@ -266,4 +267,5 @@ export interface CacheMetadata {
 export interface CachedResult<T> {
   readonly data: T | null;
   readonly cache: CacheMetadata;
+  readonly itemCaches?: ReadonlyMap<string, CacheMetadata>;
 }

@@ -15,14 +15,14 @@ const combined = `${gatewayClient}\n${marketDataClient}`;
 
 const allowedPaths = [
   "/iserver/auth/status",
-  "/tickle",
-  "/iserver/accounts",
   "/iserver/secdef/search",
   "/iserver/marketdata/snapshot",
   "/iserver/marketdata/history",
 ] as const;
 
 const forbiddenFragments = [
+  "/tickle",
+  "/iserver/accounts",
   "/iserver/account/orders",
   "/iserver/account/order",
   "/iserver/reply",

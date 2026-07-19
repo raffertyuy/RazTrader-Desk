@@ -315,7 +315,13 @@ passthrough, rejects redirects, bounds responses and timeouts, and scopes local 
 handling to the IBKR client. It never uses process-wide TLS weakening.
 
 RazTrader never asks for or stores the IBKR username, password, two-factor code, cookies, session
-identifier, raw account identifier, or raw upstream response body. The application implements no
-order placement, preview, reply, modification, cancellation, or automated-trading endpoint. IBKR
-reads remain disabled in unauthenticated LAN mode. Normal tests use deterministic fixtures; live
-paper-account validation is a separate local operator action.
+identifier, raw account identifier, or raw upstream response body. QR-002 currently also prohibits
+receiving a raw account identifier transiently. Because Client Portal market-data snapshots require
+an `/iserver/accounts` bootstrap that returns those identifiers, the production endpoint allowlist
+excludes `/iserver/accounts` and `/tickle` and the adapter fails closed before snapshot/history
+reads. Hybrid mode exposes a safe reason and may use Yahoo; strict `ibkr` remains unavailable.
+
+The application implements no order placement, preview, reply, modification, cancellation, or
+automated-trading endpoint. IBKR reads remain disabled in unauthenticated LAN mode. Normal tests use
+deterministic fixtures; live paper-account validation remains blocked until the privacy/vendor
+contract is reconciled.

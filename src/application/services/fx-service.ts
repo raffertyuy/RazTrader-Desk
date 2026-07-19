@@ -1,4 +1,4 @@
-import { MarketDataService, type MarketDataReadOptions } from "./market-data-service";
+import type { MarketDataExecutor, MarketDataReadOptions } from "./market-data-service";
 import {
   canonicalFxPair,
   selectFxConversion,
@@ -33,7 +33,7 @@ function domainQuote(result: CachedResult<NormalizedFxQuote>): FxQuote | null {
 
 export class FxService {
   public constructor(
-    private readonly marketData: MarketDataService,
+    private readonly marketData: MarketDataExecutor,
     private readonly provider: ProviderName = "YAHOO",
   ) {}
 

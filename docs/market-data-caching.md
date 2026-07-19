@@ -4,6 +4,10 @@ RazTrader Desk has one application market-data cache: the normalized SQLite cach
 server. It has no service-worker/public-shell cache and does not use Cache Storage for market
 fallback, navigation, API/RSC data, portfolio state, backup, AI context, or mutations.
 
+Yahoo and IBKR each execute through their own `MarketDataService` instance. Hybrid capability
+routing happens above those services, while the shared SQLite table keeps provider in every key.
+This prevents a Yahoo fallback from overwriting or being replayed as IBKR data.
+
 Ordinary browser HTTP caching of versioned framework assets is not an application data source.
 All API and private JSON responses are `no-store`, and the UI always obtains provider-neutral
 market DTOs through the local server.
@@ -68,8 +72,9 @@ data is genuinely real-time.
 ## Read algorithm
 
 1. Build the canonical key and read the SQLite row.
-2. Deserialize and validate the capability-specific normalized shape. An unreadable payload is
-   deleted and treated as a miss.
+2. Deserialize and validate the capability-specific normalized shape and confirm that its embedded
+   provider matches the provider executing this cache path. An unreadable or cross-provider payload
+   is deleted and treated as a miss, including on stale replay.
 3. If a payload is within `freshUntil` and the caller did not force revalidation, return it as
    `CACHED`.
 4. If negative backoff is active, return the prior payload as `STALE` (when allowed) or return
@@ -81,6 +86,10 @@ data is genuinely real-time.
 
 Manual refresh bypasses `freshUntil`, but it still joins the same singleflight promise and is
 subject to provider queueing and active negative backoff policy.
+
+In hybrid mode, `RoutedMarketDataService` invokes an eligible IBKR service first and may then invoke
+the independent Yahoo service. Fallback metadata records the attempted provider and safe reason,
+but the returned payload and cache row retain Yahoo as their actual provider.
 
 ## Singleflight, retry, and backoff
 
@@ -104,8 +113,10 @@ failure count:
 1 minute -> 2 minutes -> 5 minutes -> 15 minutes (capped)
 ```
 
-This backoff protects Yahoo and prevents a broken upstream from causing a request storm while
-still retaining the last valid local observation.
+This backoff protects each provider and prevents a broken upstream from causing a request storm
+while still retaining the last valid local observation. The shared IBKR request governor adds a
+10-starts-per-second FIFO limit, while historical reads are capped at five active calls and
+bootstrap is singleflight.
 
 ## Browser polling and visibility
 
@@ -122,6 +133,10 @@ server cache, singleflight, provider queue, and backoff rules.
 SQLite payload can be returned as stale according to the same service path. A miss is
 unavailable. User-entered assets, ledger, notes, targets, and preferences remain independent of
 the market cache.
+
+Hybrid mode also remains available when IBKR is unreachable or privacy-blocked. Eligible requests
+use the separate Yahoo cache path with explicit fallback metadata. Strict `ibkr` mode does not
+silently cross into Yahoo.
 
 When Yahoo/the internet is down but the local Next server is reachable, SQLite-backed user data
 and eligible persisted market fallback remain available. Every visible retained value must keep
