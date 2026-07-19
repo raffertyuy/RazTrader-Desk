@@ -24,8 +24,10 @@ drizzle/meta/0002_snapshot.json
 drizzle/meta/_journal.json
 specs/006-ibkr-yahoo-hybrid/checklists/broker-privacy.md
 specs/006-ibkr-yahoo-hybrid/checklists/requirements.md
+specs/006-ibkr-yahoo-hybrid/contracts/ibkr-market-data-boundary.md
 specs/006-ibkr-yahoo-hybrid/data-model.md
 specs/006-ibkr-yahoo-hybrid/plan.md
+specs/006-ibkr-yahoo-hybrid/quickstart.md
 specs/006-ibkr-yahoo-hybrid/research.md
 specs/006-ibkr-yahoo-hybrid/spec.md
 specs/006-ibkr-yahoo-hybrid/tasks.md
@@ -329,6 +331,7 @@ tests/integration/imports/import-test-harness.ts
 tests/integration/imports/sample-import.test.ts
 tests/integration/market-data/asset-detail-service.test.ts
 tests/integration/market-data/converted-portfolio-service.test.ts
+tests/integration/market-data/ibkr-watchlist-nonmutation.test.ts
 tests/integration/market-data/in-memory-market-cache.ts
 tests/integration/market-data/sqlite-quote-reader.test.ts
 tests/integration/repositories/import.test.ts
@@ -363,6 +366,7 @@ tests/unit/imports/csv-parser.test.ts
 tests/unit/imports/import-limits.test.ts
 tests/unit/imports/import-preview.test.ts
 tests/unit/indicators/technical-indicators.test.ts
+tests/unit/infrastructure/composition-root.test.ts
 tests/unit/lib/client-api.test.ts
 tests/unit/lib/config.test.ts
 tests/unit/lib/presentation-numbers.test.ts
