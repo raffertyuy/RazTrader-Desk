@@ -13,8 +13,10 @@ has no availability guarantee.
 
 ## What is included
 
+- A persistent market navigator that keeps compact Portfolio and Watchlist groups visible while
+  route-selected research, overview, and position detail changes beside them.
 - An ordered Watchlist with explicit symbol selection, market session, source, timestamp,
-  and freshness labels.
+  freshness labels, in-place research, and membership/order controls.
 - Asset research with candlesticks, volume, SMA/EMA/RSI/MACD, metrics, dividends,
   earnings, analyst targets, and bounded text-only news metadata.
 - A decimal-safe portfolio ledger with `BUY`, `SELL`, and `POSITION_SNAPSHOT` events.
@@ -79,20 +81,33 @@ and `npm install` only when intentionally updating dependencies and the lockfile
 
 The product is intentionally desktop-only. At 1280x720 CSS pixels and larger, a persistent
 navigation rail, command bar, workspace, and status strip keep dense financial context visible.
+The primary market routes add a second, persistent two-group navigator: Portfolio Overview and
+current positions are always visible above the Watchlist group while the selected detail canvas
+changes on the right. Each group and the detail canvas contain their own overflow, so a long list
+or ledger does not discard the other region's context or create whole-page horizontal scrolling.
+Wider screens grow substantive chart, facts, holdings, audit, and planning panels before adding
+outer whitespace.
+
 Below either minimum dimension, the application shows a desktop-workspace requirement instead
 of a mobile or tablet layout. The supported routes are:
 
-| Route                   | Workflow                                                              |
-| ----------------------- | --------------------------------------------------------------------- |
-| `/watchlist`            | Compare, search, add, reorder, and select watchlist assets.           |
-| `/watchlist/<asset-id>` | Research one asset with chart, metrics, events, dividends, and news.  |
-| `/portfolio`            | Review native-currency totals, sourced FX state, and open positions.  |
-| `/portfolio/<asset-id>` | Inspect the ledger, projected position, thesis, and personal targets. |
-| `/portfolio/import`     | Preview and confirm the bounded, atomic CSV import workflow.          |
+| Route                   | Workflow and selected context                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| `/watchlist`            | Empty/search entry, or one-way replacement to the first valid member in manual order.        |
+| `/watchlist/<asset-id>` | Embedded asset research; valid non-members remain researchable and can be added explicitly.  |
+| `/portfolio`            | Portfolio Overview with aggregate, authoritative native totals, sourced FX, and holdings.    |
+| `/portfolio/<asset-id>` | Embedded current-position market context, ledger audit, thesis, targets, and provider facts. |
+| `/portfolio/import`     | Dedicated bounded, atomic CSV import workflow; intentionally outside the market split frame. |
+
+Selecting any Portfolio or Watchlist row uses a real route and replaces only the detail canvas;
+there is no Back-to-list step. Deep links, reload, Back, and Forward restore the two groups and
+selected context. A missing selection uses a bounded one-way fallback, while a transient local
+read failure keeps the route and offers Retry. Unsaved ledger, thesis, target, import, and
+settings drafts continue to intercept link, Back, and guarded programmatic navigation before
+anything is discarded.
 
 Settings are available from the persistent workspace chrome. Portfolio backup and restore stay
-inside the Portfolio workflow. Deep links, reload, Back, and Forward preserve addressable
-workspace selection without turning navigation into a mutation.
+inside the Portfolio Overview workflow.
 
 ## Configuration
 
@@ -101,6 +116,7 @@ The defaults in `.env.example` are suitable for local use:
 ```dotenv
 RAZ_DATA_DIR=./.data
 DATABASE_URL=file:./.data/raz-trader.sqlite
+RAZ_DEFAULT_TIMEZONE=Asia/Singapore
 RAZ_MARKET_DATA_MODE=yahoo
 RAZ_IBKR_BASE_URL=https://127.0.0.1:5000/v1/api
 RAZ_IBKR_TLS_MODE=local-self-signed
@@ -110,6 +126,7 @@ RAZ_IBKR_TLS_MODE=local-self-signed
 | ---------------------- | ---------------------------------------------------------------------------------------- |
 | `RAZ_DATA_DIR`         | Ignored directory for private runtime artifacts.                                         |
 | `DATABASE_URL`         | Local `file:` SQLite URL. Keep it under the private data directory.                      |
+| `RAZ_DEFAULT_TIMEZONE` | IANA timezone for a new profile; defaults to UTC+8 (`Asia/Singapore`).                   |
 | `RAZ_MARKET_DATA_MODE` | `yahoo` (default), `hybrid`, strict `ibkr`, or `offline`.                                |
 | `RAZ_IBKR_BASE_URL`    | Exact HTTPS loopback Client Portal Gateway API root ending in `/v1/api`.                 |
 | `RAZ_IBKR_TLS_MODE`    | `local-self-signed` for the gateway default or `strict` for a trusted local certificate. |
@@ -318,18 +335,25 @@ read-only AI context. Browser automation is intentionally limited to one product
 project for the major desktop journeys and one development Chromium project for CSP, request
 security, and browser/runtime health.
 
-For a release candidate, run each distinct gate once:
+For the current workspace release, run each distinct gate once:
 
 ```powershell
-npm run verify
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
+npm run db:check
+npm audit --audit-level=high
 npm run test:runtime
 npm run test:e2e
-npm audit --audit-level=high
+git diff --check
 ```
 
-`verify` already performs formatting, linting, strict type analysis, deterministic Vitest tests,
-and a production build. Do not rerun those constituents around it on an unchanged tree. The
-runtime and E2E commands add distinct development-server and production-browser evidence.
+`npm run test:e2e` owns the one production build before its isolated production-browser run.
+Do not also run `npm run verify` or `npm run build` on the unchanged candidate, because either
+would duplicate that build. `npm run test:runtime` supplies the distinct development/Turbopack
+path. The database and dependency-security gates apply to the current IBKR integration because it
+adds provider persistence and a local gateway security/privacy boundary.
 
 The lean suite does not automatically guarantee pixel/visual layout, Firefox or WebKit behavior,
 multiple viewport sizes, exhaustive accessibility, navigation history, performance, or uncommon
@@ -337,15 +361,17 @@ component states. These remain manual residual risks: inspect the affected areas
 influence them, and treat a manual failure as release evidence rather than ignoring it because
 Chromium passed.
 
-The optional live Yahoo smoke is deliberately outside deterministic verification:
+Optional live provider smokes are deliberately outside deterministic verification:
 
 ```powershell
 npm run test:provider:live
+npm run test:provider:ibkr-live
 ```
 
-Its result depends on network and Yahoo availability and must not be treated as proof of
-real-time or future availability. See [testing](docs/testing.md) for retained automated ownership
-and [the regression guide](docs/regression-test.md) for concise manual release checks.
+Their results depend on network and provider availability; the IBKR smoke also requires the
+guarded local setup in [the IBKR guide](docs/ibkr-local-setup.md). Neither is proof of real-time or
+future availability. See [testing](docs/testing.md) for retained automated ownership and
+[the regression guide](docs/regression-test.md) for concise manual release checks.
 
 ## Troubleshooting
 

@@ -16,11 +16,13 @@ import {
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import type {
+  AssetType,
   ChartBarDto,
   ChartDto,
   ChartInterval,
   ChartRange,
 } from "@/lib/client/contracts/market-data";
+import { formatInteger, formatPrice } from "@/lib/presentation/numbers";
 
 import type { ChartToggle } from "../use-asset-research";
 import { ChartToolbar } from "./chart-toolbar";
@@ -269,29 +271,38 @@ function keyboardPointText(
   index: number,
   count: number,
   currency: string,
+  assetType: AssetType,
 ): string {
-  return `Point ${index + 1} of ${count}: ${bar.time.slice(0, 10)} · O ${bar.open} · H ${bar.high} · L ${bar.low} · C ${bar.close} ${currency} · Volume ${bar.volume ?? "unavailable"}`;
+  const price = (value: string) => formatPrice(value, { assetType, currency });
+  return `Point ${index + 1} of ${count}: ${bar.time.slice(0, 10)} · O ${price(bar.open)} · H ${price(bar.high)} · L ${price(bar.low)} · C ${price(bar.close)} ${currency} · Volume ${bar.volume === null ? "unavailable" : formatInteger(bar.volume)}`;
 }
 
 export interface FinancialChartProps {
   readonly chart: ChartDto;
+  readonly assetType: AssetType;
   readonly range: ChartRange;
   readonly interval: ChartInterval;
   readonly active: ReadonlySet<ChartToggle>;
   readonly onRange: (range: ChartRange) => void;
   readonly onInterval: (interval: ChartInterval) => void;
   readonly onToggle: (toggle: ChartToggle) => void;
+  readonly height?: number;
+  readonly compact?: boolean;
 }
 
 export function FinancialChart({
   chart,
+  assetType,
   range,
   interval,
   active,
   onRange,
   onInterval,
   onToggle,
+  height = 480,
+  compact = false,
 }: FinancialChartProps) {
+  const boundedHeight = Math.max(360, Math.min(520, height));
   const plotRef = useRef<HTMLDivElement>(null);
   const chartHostRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<ChartRuntime | null>(null);
@@ -373,7 +384,7 @@ export function FinancialChart({
       }
       const width = plotRef.current?.clientWidth ?? 0;
       setTooltip({
-        text: `${bar.time.slice(0, 10)} · O ${bar.open} · H ${bar.high} · L ${bar.low} · C ${bar.close} ${currencyRef.current} · ${bar.volume === null ? "Volume unavailable" : `Vol ${bar.volume}`}`,
+        text: `${bar.time.slice(0, 10)} · O ${formatPrice(bar.open, { assetType, currency: currencyRef.current })} · H ${formatPrice(bar.high, { assetType, currency: currencyRef.current })} · L ${formatPrice(bar.low, { assetType, currency: currencyRef.current })} · C ${formatPrice(bar.close, { assetType, currency: currencyRef.current })} ${currencyRef.current} · ${bar.volume === null ? "Volume unavailable" : `Vol ${formatInteger(bar.volume)}`}`,
         left: Math.max(8, Math.min(point.x + 12, Math.max(8, width - 280))),
         top: Math.max(8, point.y + 12),
       });
@@ -407,7 +418,7 @@ export function FinancialChart({
       api.remove();
       if (runtimeRef.current === runtime) runtimeRef.current = null;
     };
-  }, [chart.assetId]);
+  }, [assetType, chart.assetId]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;
@@ -542,6 +553,7 @@ export function FinancialChart({
         onPanLeft={() => pan(-5)}
         onPanRight={() => pan(5)}
         onReset={reset}
+        compact={compact}
       />
       <div
         ref={plotRef}
@@ -551,7 +563,12 @@ export function FinancialChart({
         tabIndex={0}
         data-chart-ready="true"
         onKeyDown={navigate}
-        style={{ position: "relative", width: "100%", height: "480px", minHeight: "360px" }}
+        style={{
+          position: "relative",
+          width: "100%",
+          height: `${boundedHeight}px`,
+          minHeight: "360px",
+        }}
       >
         <div ref={chartHostRef} aria-hidden="true" style={{ width: "100%", height: "100%" }} />
         <div
@@ -583,7 +600,13 @@ export function FinancialChart({
       </div>
       {selectedBar === undefined ? null : (
         <p role="status" aria-label="Latest chart point" aria-live="polite">
-          {keyboardPointText(selectedBar, selectedIndex, chart.bars.length, chart.currency)}
+          {keyboardPointText(
+            selectedBar,
+            selectedIndex,
+            chart.bars.length,
+            chart.currency,
+            assetType,
+          )}
         </p>
       )}
       {insufficient.length === 0 ? null : (
@@ -591,7 +614,7 @@ export function FinancialChart({
           Insufficient history for {insufficient.join(", ")}; no indicator value was calculated.
         </p>
       )}
-      <ChartValuesTable bars={chart.bars} currency={chart.currency} />
+      <ChartValuesTable bars={chart.bars} currency={chart.currency} assetType={assetType} />
     </div>
   );
 }

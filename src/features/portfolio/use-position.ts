@@ -28,6 +28,8 @@ export function usePosition(assetId: string, refreshSeconds = 60) {
     keepPreviousData: true,
   });
   const revalidate = result.mutate;
+  const envelope = result.data?.data.position.asset.id === assetId ? result.data : undefined;
+  const matchingData = envelope?.data;
 
   useEffect(() => {
     const handleVisibility = () => {
@@ -54,8 +56,11 @@ export function usePosition(assetId: string, refreshSeconds = 60) {
 
   return {
     ...result,
-    data: result.data?.data,
-    etag: result.data?.etag ?? null,
+    data: matchingData,
+    etag: envelope?.etag ?? null,
+    isLoading:
+      result.isLoading ||
+      (matchingData === undefined && result.error === undefined && result.isValidating),
     invalidateProjections,
   };
 }

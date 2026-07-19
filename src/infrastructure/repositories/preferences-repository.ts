@@ -80,6 +80,17 @@ export class PreferencesRepository extends DatabaseRepository implements Prefere
     return mapPreferences(row);
   }
 
+  initializeDefaultTimezone(timezone: string): PreferencesRecord {
+    this.client.sqlite
+      .prepare(
+        `UPDATE user_preferences
+         SET timezone = ?
+         WHERE id = 1 AND updated_at_ms = 0`,
+      )
+      .run(timezone);
+    return this.get();
+  }
+
   update(input: Omit<PreferencesRecord, "updatedAt">): PreferencesRecord;
   update(input: UpdatePreferencesInput): PreferencesRecord;
   update(input: Omit<PreferencesRecord, "updatedAt"> | UpdatePreferencesInput): PreferencesRecord {

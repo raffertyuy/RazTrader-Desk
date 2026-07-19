@@ -2,6 +2,7 @@
 
 import { AsyncRegion, type AsyncRegionState } from "@/components/ui/async-region";
 import type { DividendAnnualTotalDto, DividendEventDto } from "@/lib/client/contracts/market-data";
+import { formatPrice } from "@/lib/presentation/numbers";
 
 import styles from "./research-workspace.module.css";
 
@@ -45,7 +46,9 @@ export function DividendPanel({
                   <td>{event.exDate}</td>
                   <td>{event.paymentDate ?? "Unavailable"}</td>
                   <td>
-                    {event.amount} {event.currency}
+                    <span title={event.amount}>
+                      {formatPrice(event.amount, { currency: event.currency })} {event.currency}
+                    </span>
                   </td>
                 </tr>
               ))}

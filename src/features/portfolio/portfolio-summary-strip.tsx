@@ -1,4 +1,5 @@
-import { MissingValue, MoneyValue } from "@/features/market-data/money-value";
+import { ChangeValue } from "@/features/market-data/change-value";
+import { MoneyValue } from "@/features/market-data/money-value";
 import type { BaseCurrencyAggregateDto } from "@/lib/client/contracts/portfolio";
 
 import styles from "./portfolio-workspace.module.css";
@@ -7,14 +8,19 @@ interface AggregateMetricProps {
   readonly label: string;
   readonly value: string | null;
   readonly currency: string;
+  readonly result?: boolean;
 }
 
-function AggregateMetric({ label, value, currency }: AggregateMetricProps) {
+function AggregateMetric({ label, value, currency, result = false }: AggregateMetricProps) {
   return (
-    <div className={styles.aggregateMetric}>
+    <div className={`${styles.aggregateMetric} ${result ? styles.resultMetric : ""}`}>
       <span>{label}</span>
       <strong>
-        {value === null ? <MissingValue /> : <MoneyValue value={value} currency={currency} />}
+        {result ? (
+          <ChangeValue value={value} currency={currency} />
+        ) : (
+          <MoneyValue value={value} currency={currency} />
+        )}
       </strong>
     </div>
   );
@@ -50,16 +56,19 @@ export function PortfolioSummaryStrip({
           label="Unrealized"
           value={aggregate.unrealizedResult}
           currency={aggregate.baseCurrency}
+          result
         />
         <AggregateMetric
           label="Realized"
           value={aggregate.realizedResult}
           currency={aggregate.baseCurrency}
+          result
         />
         <AggregateMetric
           label="Daily movement"
           value={aggregate.dailyMovement}
           currency={aggregate.baseCurrency}
+          result
         />
       </div>
     </section>

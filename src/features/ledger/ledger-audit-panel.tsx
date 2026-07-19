@@ -1,9 +1,10 @@
 import type { LedgerEventDto } from "@/lib/client/contracts/portfolio";
+import { formatMoney, formatPrice, formatQuantity } from "@/lib/presentation/numbers";
 
 import styles from "./ledger.module.css";
 
 function exactAmount(value: string | null, currency: string): string {
-  return value === null ? "Not applicable" : `${value} ${currency}`;
+  return value === null ? "Not applicable" : `${formatMoney(value)} ${currency}`;
 }
 
 export function LedgerAuditPanel({ event }: Readonly<{ event: LedgerEventDto }>) {
@@ -20,7 +21,7 @@ export function LedgerAuditPanel({ event }: Readonly<{ event: LedgerEventDto }>)
       <dl className={styles.auditValues}>
         <div>
           <dt>Quantity</dt>
-          <dd>{event.audit.quantityAfter}</dd>
+          <dd>{formatQuantity(event.audit.quantityAfter)}</dd>
         </div>
         <div>
           <dt>Cost basis</dt>
@@ -28,7 +29,11 @@ export function LedgerAuditPanel({ event }: Readonly<{ event: LedgerEventDto }>)
         </div>
         <div>
           <dt>Average unit cost</dt>
-          <dd>{exactAmount(event.audit.averageCostAfter, event.currency)}</dd>
+          <dd>
+            {event.audit.averageCostAfter === null
+              ? "Not applicable"
+              : `${formatPrice(event.audit.averageCostAfter, { currency: event.currency })} ${event.currency}`}
+          </dd>
         </div>
         {event.eventType === "SELL" ? (
           <>

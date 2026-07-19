@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useSWRConfig } from "swr";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -67,6 +68,7 @@ export function SettingsDrawer({
   onOpenChange,
 }: Readonly<{ open: boolean; onOpenChange: (open: boolean) => void }>) {
   const router = useRouter();
+  const { mutate: mutateCache } = useSWRConfig();
   const { setPreference } = useTheme();
   const preferences = usePreferences({ enabled: open });
   const ibkr = useIbkrDiagnostics({ enabled: open });
@@ -137,11 +139,22 @@ export function SettingsDrawer({
     setConflict(false);
     setMessage("");
     try {
+      const previousBaseCurrency = preferences.data?.baseCurrency;
       const saved = await preferences.save(patchFrom(form));
       const next = toForm(saved);
       setDraft(null);
       setPreference(next.theme);
-      setMessage("Settings saved.");
+      if (previousBaseCurrency !== undefined && previousBaseCurrency !== saved.baseCurrency) {
+        try {
+          await mutateCache("/api/v1/portfolio");
+        } catch {
+          setMessage(
+            "Settings saved. The open Portfolio could not be refreshed; retry it to apply the new base currency.",
+          );
+          return;
+        }
+      }
+      setMessage("Settings saved and active workspaces updated.");
     } catch (caught) {
       const failure = preferenceFailure(caught);
       setError(failure.message);

@@ -9,18 +9,46 @@
   --data-table-action-width: 176px;
 }
 
-.tableFrameWithHint {
+.tableFrameWithControls {
   display: grid;
   height: 100%;
   grid-template-rows: auto minmax(0, 1fr);
 }
 
-.scrollHint {
+.tableControls {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
   margin: 0 0 4px;
+}
+
+.tableControls p {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
   color: var(--color-text-muted, #555e68);
   font-size: 0.6875rem;
   line-height: 1rem;
   text-align: end;
+}
+
+.tableControls button {
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px solid var(--color-border, #c8c3ba);
+  border-radius: 4px;
+  background: var(--color-surface, #fffdf8);
+  color: var(--color-text, #242a31);
+  font: inherit;
+  font-size: 0.6875rem;
+  cursor: pointer;
+}
+
+.tableControls button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .scrollRegion {
@@ -68,6 +96,12 @@
   line-height: 1.25rem;
 }
 
+.tableConfigured {
+  width: max(100%, var(--data-table-width));
+  min-width: var(--data-table-width);
+  table-layout: fixed;
+}
+
 .caption,
 .visuallyHidden {
   position: absolute;
@@ -96,6 +130,39 @@
   white-space: nowrap;
 }
 
+.resizableHeader {
+  padding-inline-end: 18px;
+}
+
+.resizeHandle {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  width: 12px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resizeHandle::after {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  bottom: 5px;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--color-border-strong, #9e998f);
+  content: "";
+  opacity: 0.4;
+}
+
+.resizeHandle:hover::after,
+.resizeHandle:focus-visible::after {
+  background: var(--color-focus, #a65f22);
+  opacity: 1;
+}
+
 .cell {
   height: 44px;
   max-height: 52px;
@@ -121,17 +188,27 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
+.tableConfigured .cell,
+.tableConfigured .numeric {
+  min-width: 0;
+  max-width: none;
+  overflow: hidden;
+}
+
 .center {
   text-align: center;
 }
 
 .pinnedStart {
   position: sticky;
-  left: 0;
+  left: var(--data-table-sticky-offset, 0px);
   z-index: 1;
+  box-shadow: 1px 0 0 var(--color-border, #d8d3ca);
+}
+
+.table:not(.tableConfigured) .pinnedStart {
   min-width: 200px;
   max-width: 240px;
-  box-shadow: 1px 0 0 var(--color-border, #d8d3ca);
 }
 
 .headerCell.pinnedStart {
@@ -151,7 +228,7 @@
 .pinnedEnd {
   position: sticky;
   z-index: 1;
-  right: var(--data-table-action-width);
+  right: var(--data-table-sticky-offset, var(--data-table-action-width));
   box-shadow:
     -1px 0 0 var(--color-border, #d8d3ca),
     1px 0 0 var(--color-border, #d8d3ca);
@@ -212,7 +289,8 @@
 
 .sortButton:focus-visible,
 .actions button:focus-visible,
-.fullValue:focus-visible {
+.tableControls button:focus-visible,
+.resizeHandle:focus-visible {
   outline: 2px solid var(--color-focus, #a65f22);
   outline-offset: 2px;
 }
@@ -224,15 +302,10 @@
 
 .fullValue {
   display: block;
-  max-width: 280px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.fullValue:focus {
-  overflow: visible;
-  white-space: normal;
 }
 
 .unavailable {
@@ -276,7 +349,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sortButton,
-  .actions button {
+  .actions button,
+  .tableControls button {
     transition: none;
   }
 }

@@ -151,6 +151,46 @@ describe("WatchlistService", () => {
     expect(snapshot.items.map((item) => item.order)).toEqual([0, 1]);
   });
 
+  it("versions only stable ordered membership fields", () => {
+    const baseEntry = entry();
+    const firstQuotes = { getQuote: vi.fn(() => unavailableQuote(baseEntry.asset)) };
+    const first = new WatchlistService({
+      assets: { findById: () => null },
+      repository: repository([baseEntry]),
+      quotes: firstQuotes,
+    }).read();
+    const volatileAsset = asset({
+      name: "Renamed by provider",
+      updatedAt: "2026-07-16T00:00:00.000Z",
+    });
+    const volatileEntry = entry(volatileAsset);
+    const volatileQuote = unavailableQuote(volatileAsset);
+    const second = new WatchlistService({
+      assets: { findById: () => null },
+      repository: repository([volatileEntry]),
+      quotes: {
+        getQuote: vi.fn(() => ({
+          ...volatileQuote,
+          cache: { ...volatileQuote.cache, ageSeconds: 99 },
+        })),
+      },
+    }).read();
+
+    expect(second.version).toBe(first.version);
+    expect(second.updatedAt).not.toBe(first.updatedAt);
+
+    const recreated = new WatchlistService({
+      assets: { findById: () => null },
+      repository: repository([
+        entry(volatileAsset, {
+          id: "55555555-5555-4555-8555-555555555555",
+          createdAt: "2026-07-17T00:00:00.000Z",
+        }),
+      ]),
+    }).read();
+    expect(recreated.version).not.toBe(first.version);
+  });
+
   it("maps only repository order conflicts and preserves unexpected failures", () => {
     const store = repository([entry()]);
     const service = new WatchlistService({

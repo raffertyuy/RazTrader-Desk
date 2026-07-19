@@ -3,6 +3,7 @@ import type { AssetType, ExtendedQuoteDto } from "@/lib/client/contracts/market-
 import { ChangeValue } from "./change-value";
 import styles from "./market-data-values.module.css";
 import { MoneyValue } from "./money-value";
+import { MarketDataTimestamp } from "./provenance";
 
 export interface ExtendedSessionProps {
   /**
@@ -83,8 +84,14 @@ export function ExtendedSession({
     >
       <span className={styles.extendedValues}>
         <strong>{sessionLabel}</strong>
-        <MoneyValue value={extended.price} currency={currency} />
-        <ChangeValue value={extended.change} percent={extended.changePercent} />
+        <MoneyValue value={extended.price} currency={currency} kind="price" assetType={assetType} />
+        <ChangeValue
+          value={extended.change}
+          percent={extended.changePercent}
+          kind="price"
+          assetType={assetType}
+          currency={currency}
+        />
       </span>
       <small className={styles.extendedContext}>
         {comparisonLabel(extended.comparedWith)}
@@ -93,7 +100,7 @@ export function ExtendedSession({
         ) : (
           <>
             {" · "}
-            <time dateTime={extended.timestamp}>{extended.timestamp}</time>
+            <MarketDataTimestamp label="Extended-session quote time" value={extended.timestamp} />
           </>
         )}
       </small>

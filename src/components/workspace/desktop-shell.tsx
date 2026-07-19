@@ -32,8 +32,13 @@ export function DesktopShell({
       <a className={styles.skipLink} href="#main-content" onClick={focusWorkspace}>
         Skip to main content
       </a>
-      <DesktopNavigation />
-      <WorkspaceCommandBar onOpenAssetSearch={onOpenAssetSearch} onOpenSettings={onOpenSettings} />
+      <header className={styles.topBar} aria-label="RazTrader Desk workspace">
+        <DesktopNavigation />
+        <WorkspaceCommandBar
+          onOpenAssetSearch={onOpenAssetSearch}
+          onOpenSettings={onOpenSettings}
+        />
+      </header>
       <main id="main-content" className={styles.main} tabIndex={-1} aria-label="Workspace content">
         {children}
       </main>

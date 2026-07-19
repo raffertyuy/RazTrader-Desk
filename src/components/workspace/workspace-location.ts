@@ -92,7 +92,7 @@ export function getWorkspaceFallback(route: WorkspaceRoute): WorkspaceFallback |
       return {
         href: "/watchlist",
         replace: true,
-        notice: "That Watchlist asset is no longer available. The Watchlist has been restored.",
+        notice: "That research asset is no longer available. The Watchlist has been restored.",
       };
     case "position":
       return {

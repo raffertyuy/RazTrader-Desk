@@ -91,7 +91,7 @@ test("the dedicated desktop route previews and atomically confirms the exact sam
 }, testInfo) => {
   test.skip(
     testInfo.project.name !== "desktop-chromium",
-    "The canonical desktop import flow runs once at 1440x900.",
+    "The canonical desktop import flow runs once at the supported 1280x720 viewport.",
   );
   expect(sampleSha256).toBe(expectedSampleSha256);
   const fixture = await installFunctionalAppRoutes(page);
@@ -205,8 +205,15 @@ test("the dedicated desktop route previews and atomically confirms the exact sam
   await expect(result.getByText("Buy events").locator("..")).toContainText("0");
   await expect(result.getByText("Sell events").locator("..")).toContainText("0");
   await expect(result).toContainText(/snapshots do not (?:record|change) realized results/i);
-  await expect(result.getByRole("listitem").filter({ hasText: "USD" })).toContainText("137413.15");
-  await expect(result.getByRole("listitem").filter({ hasText: "SGD" })).toContainText("543.20");
+  await expect(
+    result
+      .getByRole("listitem")
+      .filter({ hasText: "USD" })
+      .getByText("137,413.15", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    result.getByRole("listitem").filter({ hasText: "SGD" }).getByText("543.2", { exact: true }),
+  ).toBeVisible();
 
   const confirm = importConfirmRequests(fixture)[0];
   expect(confirm?.body).toMatchObject({
@@ -226,12 +233,42 @@ test("safe re-import, reset acknowledgement, invalid rows, and reload remain exp
 }, testInfo) => {
   test.skip(
     testInfo.project.name !== "desktop-chromium",
-    "The canonical import decision matrix runs once at 1440x900.",
+    "The canonical import decision matrix runs once at the supported 1280x720 viewport.",
   );
   const fixture = await installFunctionalAppRoutes(page);
   const problems = monitorBrowserProblems(page);
 
   await page.goto("/portfolio/import");
+  await uploadSource(page, sampleCsv);
+  const returnToPortfolio = page.getByRole("link", { name: "Return to Portfolio" });
+  await returnToPortfolio.click();
+  const dirtyImportGuard = page.getByRole("dialog", { name: "Unsaved changes" });
+  await expect(dirtyImportGuard).toBeVisible();
+  await expect(dirtyImportGuard).toContainText("Leave this editor for Portfolio?");
+  await expect(dirtyImportGuard.getByRole("button", { name: "Stay" })).toBeFocused();
+  await expect(page).toHaveURL("/portfolio/import");
+  await dirtyImportGuard.getByRole("button", { name: "Stay" }).click();
+  await expect(sourceRegion(page).getByLabel("CSV content")).toBeFocused();
+  await expect(sourceRegion(page).getByLabel("CSV content")).toHaveValue(sampleCsv);
+  const protectedHistory = await page.evaluate(
+    () => `${window.location.href}\n${JSON.stringify(window.history.state)}`,
+  );
+  expect(protectedHistory).not.toContain("Long-term core big tech, DCA on dips, no exit target");
+  expect(protectedHistory).not.toContain(expectedSampleSha256);
+  expect(protectedHistory).not.toContain("deterministic-preview-token");
+
+  await returnToPortfolio.click();
+  await dirtyImportGuard.getByRole("button", { name: "Discard and leave" }).click();
+  await expect(page).toHaveURL("/portfolio");
+  await expect(page.getByRole("navigation", { name: "Portfolio navigation" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Watchlist navigation" })).toBeVisible();
+  const importEntry = page
+    .getByRole("navigation", { name: "Primary workspace" })
+    .getByRole("link", { name: "Import" });
+  await importEntry.click();
+  await expect(page).toHaveURL("/portfolio/import");
+  await expect(sourceRegion(page).getByLabel("CSV content")).toHaveValue("");
+
   await previewSource(page, sampleCsv);
   await page.getByRole("button", { name: "Continue to confirmation" }).click();
   await page.getByRole("button", { name: "Import 14 snapshots" }).click();

@@ -1,12 +1,15 @@
 "use client";
 
-import { Binoculars, BriefcaseBusiness, LockKeyhole } from "lucide-react";
+import { Binoculars, BriefcaseBusiness, FileUp, LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import styles from "./desktop-shell.module.css";
 
-function primaryDestination(pathname: string): "watchlist" | "portfolio" {
+function primaryDestination(pathname: string): "watchlist" | "portfolio" | "import" {
+  if (pathname === "/portfolio/import" || pathname.startsWith("/portfolio/import/")) {
+    return "import";
+  }
   return pathname === "/portfolio" || pathname.startsWith("/portfolio/")
     ? "portfolio"
     : "watchlist";
@@ -17,7 +20,7 @@ export function DesktopNavigation() {
   const active = primaryDestination(pathname);
 
   return (
-    <nav className={styles.navigation} aria-label="Primary workspace" data-workspace-rail="">
+    <nav className={styles.navigation} aria-label="Primary workspace" data-workspace-navigation="">
       <div className={styles.brand}>
         <span className={styles.brandMark} aria-hidden="true">
           R
@@ -39,9 +42,11 @@ export function DesktopNavigation() {
           <BriefcaseBusiness size={17} aria-hidden="true" />
           <span>Portfolio</span>
         </Link>
+        <Link href="/portfolio/import" aria-current={active === "import" ? "page" : undefined}>
+          <FileUp size={17} aria-hidden="true" />
+          <span>Import</span>
+        </Link>
       </div>
-
-      <p className={styles.localNote}>Private · single user · local first</p>
     </nav>
   );
 }

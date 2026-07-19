@@ -3,9 +3,10 @@
 import { useMemo, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
-import { getApi } from "@/lib/client/api";
+import { ClientApiError, getApi } from "@/lib/client/api";
 
 import { RoutedWorkspace, type WorkspaceRouteResolver } from "./routed-workspace";
+import { requestWorkspaceFallbackFocus } from "./workspace-fallback-focus";
 import type { WorkspaceRoute } from "./workspace-location";
 import { useWorkspaceNotice } from "./workspace-notice";
 
@@ -19,8 +20,11 @@ const resolver: WorkspaceRouteResolver = {
       const response = await getApi<unknown>(`/api/v1/assets/${encodeURIComponent(assetId)}`);
       const asset = isRecord(response.data) ? response.data.asset : null;
       return isRecord(asset) && asset.id === assetId ? { kind: "resolved" } : { kind: "missing" };
-    } catch {
-      return { kind: "missing" };
+    } catch (caught) {
+      if (caught instanceof ClientApiError && [404, 410].includes(caught.status)) {
+        return { kind: "missing" };
+      }
+      throw caught;
     }
   },
   resolvePosition: async (assetId) => {
@@ -29,21 +33,14 @@ const resolver: WorkspaceRouteResolver = {
       const position = isRecord(response.data) ? response.data.position : null;
       const asset = isRecord(position) ? position.asset : null;
       return isRecord(asset) && asset.id === assetId ? { kind: "resolved" } : { kind: "missing" };
-    } catch {
-      return { kind: "missing" };
+    } catch (caught) {
+      if (caught instanceof ClientApiError && [404, 410].includes(caught.status)) {
+        return { kind: "missing" };
+      }
+      throw caught;
     }
   },
 };
-
-function focusWorkspaceHeading(attempt = 0): void {
-  const heading = document.querySelector<HTMLElement>("#main-content h1");
-  if (heading !== null) {
-    heading.tabIndex = -1;
-    heading.focus();
-    return;
-  }
-  if (attempt < 8) window.requestAnimationFrame(() => focusWorkspaceHeading(attempt + 1));
-}
 
 export function WorkspaceResourceBoundary({
   route,
@@ -55,7 +52,7 @@ export function WorkspaceResourceBoundary({
     () => ({
       replace: (href: "/watchlist" | "/portfolio") => router.replace(href),
       announce,
-      focusWorkspaceHeading: () => focusWorkspaceHeading(),
+      requestFallbackFocus: requestWorkspaceFallbackFocus,
     }),
     [announce, router],
   );

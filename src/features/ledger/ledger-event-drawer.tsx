@@ -14,6 +14,7 @@ import type {
   LedgerEventType,
   LedgerMutationRequestDto,
 } from "@/lib/client/contracts/portfolio";
+import { formatMoney, formatQuantity } from "@/lib/presentation/numbers";
 
 import styles from "./ledger.module.css";
 import { toLedgerFailure, type LedgerController, type LedgerFailure } from "./use-ledger";
@@ -254,6 +255,8 @@ export function LedgerEventDrawer({
         title={title}
         description="Exact decimal text is sent to the local server. Saving revalidates and reprojects the complete stable event sequence."
         closeLabel="Close ledger editor"
+        modal={false}
+        allowOutsideClose={!dirty}
         onCloseAutoFocus={(focusEvent) => {
           focusEvent.preventDefault();
           returnFocusRef?.current?.focus();
@@ -276,8 +279,8 @@ export function LedgerEventDrawer({
         <div className={styles.drawerContext}>
           <strong>Current position context</strong>
           <span>
-            {asset.displaySymbol} · {position.quantity} units · {position.costBasis}{" "}
-            {position.currency} basis
+            {asset.displaySymbol} · {formatQuantity(position.quantity)} units ·{" "}
+            {formatMoney(position.costBasis)} {position.currency} basis
           </span>
           <small>
             Current position is context only. Quantity, basis, and results are never edited here.

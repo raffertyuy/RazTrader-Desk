@@ -1,7 +1,9 @@
-import { MissingValue, MoneyValue } from "@/features/market-data/money-value";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { ChangeValue } from "@/features/market-data/change-value";
+import { MoneyValue } from "@/features/market-data/money-value";
 import { CompactMarketDataProvenance } from "@/features/market-data/provenance";
 import type { FxConversionDto, NativeSubtotalDto } from "@/lib/client/contracts/portfolio";
+import { formatFxRate } from "@/lib/presentation/numbers";
 
 import styles from "./portfolio-workspace.module.css";
 
@@ -14,11 +16,16 @@ function NativeValue({
   label,
   value,
   currency,
-}: Readonly<{ label: string; value: string | null; currency: string }>) {
+  result = false,
+}: Readonly<{ label: string; value: string | null; currency: string; result?: boolean }>) {
   return (
-    <span className={styles.nativeValue}>
+    <span className={`${styles.nativeValue} ${result ? styles.resultValue : ""}`}>
       <span>{label}</span>
-      {value === null ? <MissingValue /> : <MoneyValue value={value} currency={currency} />}
+      {result ? (
+        <ChangeValue value={value} currency={currency} />
+      ) : (
+        <MoneyValue value={value} currency={currency} />
+      )}
     </span>
   );
 }
@@ -33,7 +40,7 @@ function Conversion({ conversion }: Readonly<{ conversion: FxConversionDto }>) {
       </strong>
       <span>{conversion.providerSymbol}</span>
       <span>{sentenceCase(conversion.direction)}</span>
-      <span>Rate {conversion.rate}</span>
+      <span title={conversion.rate}>Rate {formatFxRate(conversion.rate)}</span>
       <CompactMarketDataProvenance cache={conversion.cache} sourceObservedAt={observedAt} />
     </article>
   );
@@ -70,16 +77,19 @@ export function CurrencyBreakdown({
               label="Unrealized"
               value={subtotal.unrealizedResult}
               currency={subtotal.currency}
+              result
             />
             <NativeValue
               label="Realized"
               value={subtotal.realizedResult}
               currency={subtotal.currency}
+              result
             />
             <NativeValue
               label="Daily"
               value={subtotal.dailyMovement}
               currency={subtotal.currency}
+              result
             />
           </article>
         ))}

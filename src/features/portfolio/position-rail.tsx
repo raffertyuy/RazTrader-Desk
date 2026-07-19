@@ -14,7 +14,11 @@ function AnalystMoney({
   value,
   currency,
 }: Readonly<{ value: AnalystTargetDto["mean"]; currency: string | null }>) {
-  return currency === null ? <MissingValue /> : <MoneyValue value={value} currency={currency} />;
+  return currency === null ? (
+    <MissingValue />
+  ) : (
+    <MoneyValue value={value} currency={currency} kind="price" />
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

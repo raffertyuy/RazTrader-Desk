@@ -1,17 +1,18 @@
 "use client";
 
-import { ArrowLeft, RefreshCw } from "lucide-react";
-import Link from "next/link";
+import { Plus, RefreshCw, Trash2 } from "lucide-react";
 
 import { AsyncRegion } from "@/components/ui/async-region";
 import { Button } from "@/components/ui/button";
 import { ChangeValue } from "@/features/market-data/change-value";
 import { ExtendedSession } from "@/features/market-data/extended-session";
 import { MoneyValue } from "@/features/market-data/money-value";
+import { useMarketWorkspace } from "@/features/market-workspace/market-workspace-context";
 import {
   providerStatusFromRegionKinds,
   useProviderStatusReport,
 } from "@/features/market-data/presentation-context";
+import { usePreferences } from "@/features/preferences/use-preferences";
 import type { RefreshSection } from "@/lib/client/contracts/market-data";
 
 import { AnalystTargetsPanel, EarningsPanel } from "./analyst-earnings-panel";
@@ -30,7 +31,10 @@ function retry(
 }
 
 export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }>) {
-  const research = useAssetResearch(assetId);
+  const preferences = usePreferences();
+  const research = useAssetResearch(assetId, preferences.data?.selectedRefreshSeconds);
+  const { manualWatchlistItems, busyOperation, addToWatchlist, removeFromWatchlist } =
+    useMarketWorkspace();
   const states = [
     research.quote,
     research.chart,
@@ -62,6 +66,9 @@ export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }
   }
   const asset = research.asset;
   const refreshing = research.isRefreshing || states.some((state) => state.kind === "refreshing");
+  const membership = manualWatchlistItems.find((item) => item.asset.id === assetId);
+  const membershipBusy =
+    busyOperation === `addWatchlist:${assetId}` || busyOperation === `removeWatchlist:${assetId}`;
 
   return (
     <section
@@ -71,24 +78,47 @@ export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }
     >
       <header className={styles.header}>
         <div>
-          <Link className={styles.backLink} href="/watchlist">
-            <ArrowLeft size={15} aria-hidden="true" /> Back to Watchlist
-          </Link>
-          <p>{asset.assetType.replaceAll("_", " ")} research</p>
+          <div className={styles.classification}>
+            <span>{asset.assetType.replaceAll("_", " ")} research</span>
+            <strong data-membership={membership === undefined ? "non-member" : "member"}>
+              {membership === undefined ? "Not in Watchlist" : "Watchlist member"}
+            </strong>
+          </div>
           <h1>{asset.displaySymbol}</h1>
           <span>
             {asset.name ?? asset.providerSymbol} · {asset.exchangeName ?? "Exchange unavailable"} ·{" "}
             {asset.nativeCurrency}
           </span>
         </div>
-        <Button
-          aria-label="Refresh research"
-          disabled={refreshing}
-          onClick={() => void research.refresh()}
-        >
-          <RefreshCw size={16} aria-hidden="true" />
-          {refreshing ? "Refreshing…" : "Refresh research"}
-        </Button>
+        <div className={styles.headerActions}>
+          {membership === undefined ? (
+            <Button
+              variant="primary"
+              disabled={busyOperation !== null}
+              onClick={() => void addToWatchlist(assetId, asset.displaySymbol)}
+            >
+              <Plus size={16} aria-hidden="true" />
+              {membershipBusy ? "Adding…" : "Add to Watchlist"}
+            </Button>
+          ) : (
+            <Button
+              variant="quiet"
+              disabled={busyOperation !== null}
+              onClick={() => void removeFromWatchlist(membership)}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+              {membershipBusy ? "Removing…" : "Remove"}
+            </Button>
+          )}
+          <Button
+            aria-label="Refresh research"
+            disabled={refreshing || busyOperation !== null}
+            onClick={() => void research.refresh()}
+          >
+            <RefreshCw size={16} aria-hidden="true" />
+            {refreshing ? "Refreshing…" : "Refresh research"}
+          </Button>
+        </div>
       </header>
 
       <AsyncRegion
@@ -102,7 +132,12 @@ export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }
             <div>
               <span>Last available price</span>
               <strong>
-                <MoneyValue value={data.regularMarketPrice} currency={data.currency} />
+                <MoneyValue
+                  value={data.regularMarketPrice}
+                  currency={data.currency}
+                  kind="price"
+                  assetType={asset.assetType}
+                />
               </strong>
             </div>
             <div>
@@ -112,6 +147,8 @@ export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }
                   value={data.regularMarketChange}
                   percent={data.regularMarketChangePercent}
                   currency={data.currency}
+                  kind="price"
+                  assetType={asset.assetType}
                 />
               </strong>
             </div>
@@ -148,12 +185,14 @@ export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }
               </div>
               <FinancialChart
                 chart={data}
+                assetType={asset.assetType}
                 range={research.range}
                 interval={research.interval}
                 active={research.active}
                 onRange={research.setRange}
                 onInterval={research.setInterval}
                 onToggle={research.toggleIndicator}
+                height={420}
               />
             </div>
           )}
@@ -162,25 +201,31 @@ export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }
         <aside className={styles.facts} aria-label="Research facts">
           <FundamentalsPanel
             state={research.fundamentals}
+            assetType={asset.assetType}
             onRetry={retry(research.retrySection, "FUNDAMENTALS")}
           />
         </aside>
       </section>
 
       <section className={styles.evidence} aria-label="Research evidence">
-        <AnalystTargetsPanel
-          state={research.analystTarget}
-          onRetry={retry(research.retrySection, "ANALYST_TARGETS")}
-        />
-        <EarningsPanel
-          state={research.earnings}
-          onRetry={retry(research.retrySection, "EARNINGS")}
-        />
-        <DividendPanel
-          state={research.dividends}
-          onRetry={retry(research.retrySection, "DIVIDENDS")}
-        />
-        <NewsPanel state={research.news} onRetry={retry(research.retrySection, "NEWS")} />
+        <div className={styles.evidenceColumn}>
+          <AnalystTargetsPanel
+            state={research.analystTarget}
+            assetType={asset.assetType}
+            onRetry={retry(research.retrySection, "ANALYST_TARGETS")}
+          />
+          <DividendPanel
+            state={research.dividends}
+            onRetry={retry(research.retrySection, "DIVIDENDS")}
+          />
+        </div>
+        <div className={styles.evidenceColumn}>
+          <EarningsPanel
+            state={research.earnings}
+            onRetry={retry(research.retrySection, "EARNINGS")}
+          />
+          <NewsPanel state={research.news} onRetry={retry(research.retrySection, "NEWS")} />
+        </div>
       </section>
     </section>
   );

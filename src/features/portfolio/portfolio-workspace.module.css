@@ -1,7 +1,7 @@
 .workspace {
   display: grid;
   min-width: 0;
-  min-height: 100%;
+  min-height: 0;
   align-content: start;
   grid-template-rows: auto auto auto minmax(0, 1fr);
   gap: 8px;
@@ -9,7 +9,8 @@
 
 .heading {
   display: flex;
-  min-height: 52px;
+  min-width: 0;
+  min-height: 48px;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -19,6 +20,10 @@
 .heading h1,
 .heading span {
   margin: 0;
+}
+
+.heading > div:first-child {
+  min-width: 0;
 }
 
 .headingActions {
@@ -37,8 +42,11 @@
 }
 
 .heading h1 {
+  overflow: hidden;
   font-size: var(--font-page);
   line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .heading span {
@@ -70,8 +78,8 @@
 .summaryStrip {
   display: grid;
   min-width: 0;
-  min-height: 78px;
-  grid-template-columns: minmax(156px, 0.8fr) minmax(0, 4.2fr);
+  min-height: 72px;
+  grid-template-columns: minmax(148px, 0.75fr) minmax(0, 4.25fr);
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -102,13 +110,14 @@
 .aggregateMetrics {
   display: grid;
   min-width: 0;
-  grid-template-columns: repeat(5, minmax(142px, 1fr));
+  grid-template-columns: repeat(5, minmax(118px, 1fr));
   overflow: auto hidden;
+  scrollbar-gutter: stable;
 }
 
 .aggregateMetric {
   display: grid;
-  min-width: 142px;
+  min-width: 118px;
   align-content: center;
   gap: 3px;
   padding: 8px 10px;
@@ -126,17 +135,35 @@
 
 .aggregateMetric strong {
   overflow: hidden;
-  font-size: var(--font-action);
+  font-size: 0.8125rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.resultMetric strong {
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .currencyBreakdown {
   display: grid;
   min-width: 0;
-  min-height: 72px;
-  grid-template-columns: minmax(540px, 1.5fr) minmax(340px, 1fr);
+  min-height: 68px;
+  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.75fr);
   gap: 8px;
+}
+
+.emptyBreakdown {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--font-meta);
 }
 
 .nativeSubtotals,
@@ -147,12 +174,17 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
+  scrollbar-gutter: stable;
+}
+
+.nativeSubtotals:only-child {
+  grid-column: 1 / -1;
 }
 
 .nativeSubtotal {
   display: grid;
-  min-width: 470px;
-  grid-template-columns: 86px repeat(5, minmax(70px, 1fr));
+  min-width: 620px;
+  grid-template-columns: 78px repeat(5, minmax(104px, 1fr));
   align-items: center;
   padding: 7px 10px;
   border-inline-end: 1px solid var(--border);
@@ -174,7 +206,7 @@
 }
 
 .nativeValue {
-  padding-inline: 7px;
+  padding-inline: 6px;
   border-inline-start: 1px solid var(--border);
 }
 
@@ -187,6 +219,18 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.nativeValue.resultValue {
+  display: grid;
+  align-items: initial;
+  gap: 1px;
+  white-space: normal;
+}
+
+.nativeValue.resultValue > span:last-child {
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .conversion {
@@ -215,7 +259,7 @@
 
 .identity strong,
 .identity span {
-  max-width: 210px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -227,8 +271,7 @@
   font-weight: 400;
 }
 
-.unrealizedValue,
-.freshness {
+.resultValue {
   display: inline-flex;
   min-width: 0;
   align-items: center;
@@ -236,12 +279,18 @@
   white-space: nowrap;
 }
 
-.freshness {
-  max-width: 430px;
+.freshness.freshness {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  align-items: initial;
+  gap: 1px 12px;
+  white-space: normal;
 }
 
-.freshness > span:first-child {
-  max-width: 340px;
+.freshness.freshness > span:first-child {
+  max-width: none;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -250,5 +299,15 @@
   .importLink,
   .openPosition {
     transition: none;
+  }
+}
+
+@media (min-width: 1600px) {
+  .summaryStrip {
+    grid-template-columns: minmax(180px, 0.8fr) minmax(0, 4.2fr);
+  }
+
+  .currencyBreakdown {
+    grid-template-columns: minmax(0, 1.65fr) minmax(320px, 0.85fr);
   }
 }

@@ -196,6 +196,7 @@ function createCompositionRoot(): CompositionRoot {
   const quoteReader = new SqliteQuoteReader(database, Date.now, config.marketDataMode);
   const ledgerRepository = new LedgerRepository(database);
   const preferencesRepository = new PreferencesRepository(database);
+  preferencesRepository.initializeDefaultTimezone(config.defaultTimezone);
   const planningRepository = new PlanningRepository(database);
   const idempotency = new IdempotencyRepository(database);
   const importRepository = new ImportRepository(database);
@@ -263,7 +264,10 @@ function createCompositionRoot(): CompositionRoot {
     async refresh(visibleAssetIds) {
       const requested = visibleAssetIds ?? watchlist.list().map((entry) => entry.assetId);
       const outcomes = await Promise.all(
-        requested.map((assetId) => marketWorkspace.refreshAssetSections(assetId, ["QUOTE"])),
+        requested.map(async (assetId) => {
+          await marketWorkspace.enrichAsset(assetId);
+          return marketWorkspace.refreshAssetSections(assetId, ["QUOTE"]);
+        }),
       );
       return { outcomes: outcomes.flat() };
     },

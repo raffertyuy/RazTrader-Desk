@@ -14,6 +14,8 @@ import { LiveRegion } from "@/components/ui/feedback";
 import { SafeMarkdown } from "@/components/ui/safe-markdown";
 import type { AssetDto } from "@/lib/client/contracts/market-data";
 import type { CurrentPositionDto, LedgerEventDto } from "@/lib/client/contracts/portfolio";
+import { MarketDataTimestamp } from "@/features/market-data/provenance";
+import { formatMoney, formatPrice, formatQuantity } from "@/lib/presentation/numbers";
 
 import { LedgerAuditPanel } from "./ledger-audit-panel";
 import { LedgerConfirmationDialog } from "./ledger-confirmation-dialog";
@@ -36,8 +38,11 @@ function displayEventType(event: LedgerEventDto): string {
   return event.eventType.replaceAll("_", " ");
 }
 
-function effectiveTime(instant: string): string {
-  return instant.replace("T", " ").replace(/\.000Z$/, " UTC");
+function eventPrice(event: LedgerEventDto): string {
+  const price = event.averageUnitCost ?? event.unitPrice;
+  return price === null
+    ? "Not applicable"
+    : `${formatPrice(price, { currency: event.currency })} ${event.currency}`;
 }
 
 const columns: readonly DataTableColumn<LedgerEventDto>[] = [
@@ -46,46 +51,64 @@ const columns: readonly DataTableColumn<LedgerEventDto>[] = [
     header: "Order",
     rowHeader: true,
     pinned: "start",
-    width: "compact",
+    defaultWidth: 88,
+    minWidth: 72,
+    maxWidth: 120,
+    resizable: true,
     cell: (event) => <strong>{event.stableOrder}</strong>,
   },
   {
     id: "event",
     header: "Event",
+    defaultWidth: 140,
+    minWidth: 110,
+    maxWidth: 220,
+    resizable: true,
     cell: (event) => <span className={styles.eventType}>{displayEventType(event)}</span>,
   },
   {
     id: "effectiveAt",
     header: "Effective at",
-    cell: (event) => <DataTableValue value={effectiveTime(event.effectiveAt)} />,
+    defaultWidth: 210,
+    minWidth: 170,
+    maxWidth: 320,
+    resizable: true,
+    cell: (event) => <MarketDataTimestamp label="Effective time" value={event.effectiveAt} />,
   },
   {
     id: "quantity",
     header: "Quantity",
     align: "numeric",
-    cell: (event) => <DataTableValue value={event.quantity} />,
+    defaultWidth: 120,
+    minWidth: 96,
+    maxWidth: 180,
+    resizable: true,
+    cell: (event) => <DataTableValue value={formatQuantity(event.quantity)} />,
   },
   {
     id: "price",
     header: "Unit / average cost",
     align: "numeric",
-    width: "wide",
-    cell: (event) => (
-      <DataTableValue
-        value={`${event.averageUnitCost ?? event.unitPrice ?? "Not applicable"} ${event.currency}`}
-      />
-    ),
+    defaultWidth: 190,
+    minWidth: 150,
+    maxWidth: 280,
+    resizable: true,
+    cell: (event) => <DataTableValue value={eventPrice(event)} />,
   },
   {
     id: "fees",
     header: "Fees",
     align: "numeric",
+    defaultWidth: 140,
+    minWidth: 110,
+    maxWidth: 220,
+    resizable: true,
     cell: (event) => (
       <DataTableValue
         value={
           event.eventType === "POSITION_SNAPSHOT"
             ? "Not applicable"
-            : `${event.fees} ${event.currency}`
+            : `${formatMoney(event.fees)} ${event.currency}`
         }
       />
     ),
@@ -94,30 +117,52 @@ const columns: readonly DataTableColumn<LedgerEventDto>[] = [
     id: "projectedQuantity",
     header: "Projected quantity",
     align: "numeric",
-    cell: (event) => <DataTableValue value={event.audit.quantityAfter} />,
+    defaultWidth: 150,
+    minWidth: 120,
+    maxWidth: 240,
+    resizable: true,
+    cell: (event) => <DataTableValue value={formatQuantity(event.audit.quantityAfter)} />,
   },
   {
     id: "projectedBasis",
     header: "Projected basis",
     align: "numeric",
-    cell: (event) => <DataTableValue value={`${event.audit.costBasisAfter} ${event.currency}`} />,
+    defaultWidth: 170,
+    minWidth: 130,
+    maxWidth: 260,
+    resizable: true,
+    cell: (event) => (
+      <DataTableValue value={`${formatMoney(event.audit.costBasisAfter)} ${event.currency}`} />
+    ),
   },
   {
     id: "realized",
     header: "Cumulative realized",
     align: "numeric",
-    cell: (event) => <DataTableValue value={`${event.audit.realizedAfter} ${event.currency}`} />,
+    defaultWidth: 180,
+    minWidth: 140,
+    maxWidth: 280,
+    resizable: true,
+    cell: (event) => (
+      <DataTableValue value={`${formatMoney(event.audit.realizedAfter)} ${event.currency}`} />
+    ),
   },
   {
     id: "notes",
     header: "Notes",
+    defaultWidth: 260,
+    minWidth: 160,
+    maxWidth: 520,
+    resizable: true,
     cell: (event) =>
       event.noteMarkdown === null ? (
         <span className={styles.unavailable}>
           — <span className="sr-only">No note</span>
         </span>
       ) : (
-        <SafeMarkdown markdown={event.noteMarkdown} className={styles.tableNote} />
+        <div className={styles.tableNote} title={event.noteMarkdown}>
+          <SafeMarkdown markdown={event.noteMarkdown} />
+        </div>
       ),
   },
 ];
@@ -195,6 +240,7 @@ export function LedgerTable({ controller, asset, position, onNavigate }: LedgerT
 
       <DataTable
         caption="Ordered ledger audit"
+        tableId="position-ledger"
         columns={columns}
         rows={controller.events}
         getRowKey={(event) => event.id}

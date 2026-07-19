@@ -78,7 +78,7 @@ export function provenanceFromCache(
   };
 }
 
-function formattedTimestamp(value: string, timezone: string, compact = false): string {
+export function formattedTimestamp(value: string, timezone: string, compact = false): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
   try {
@@ -91,7 +91,6 @@ function formattedTimestamp(value: string, timezone: string, compact = false): s
       minute: "2-digit",
       hour12: compact ? false : undefined,
       second: compact ? undefined : "2-digit",
-      timeZoneName: compact ? undefined : "short",
     }).format(parsed);
   } catch {
     return value;

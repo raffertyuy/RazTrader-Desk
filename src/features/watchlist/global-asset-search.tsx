@@ -7,6 +7,7 @@ import { useSWRConfig } from "swr";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form-controls";
+import { requestGuardedWorkspaceNavigation } from "@/components/workspace/dirty-navigation-provider";
 import { getApi, mutateApi } from "@/lib/client/api";
 import type {
   AssetDto,
@@ -16,6 +17,11 @@ import type {
 } from "@/lib/client/contracts/market-data";
 
 import styles from "./global-asset-search.module.css";
+
+interface SearchContext {
+  readonly query: string;
+  readonly marketHint: MarketHint;
+}
 
 export function GlobalAssetSearch({
   open,
@@ -31,12 +37,14 @@ export function GlobalAssetSearch({
   const [query, setQuery] = useState("");
   const [marketHint, setMarketHint] = useState<MarketHint>("US");
   const [results, setResults] = useState<readonly AssetSearchResultDto[]>([]);
+  const [searchContext, setSearchContext] = useState<SearchContext | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || query.trim() === "") return;
+    const submitted: SearchContext = { query: query.trim(), marketHint };
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setLoading(true);
@@ -45,7 +53,11 @@ export function GlobalAssetSearch({
         `/api/v1/assets/search?q=${encodeURIComponent(query.trim())}&marketHint=${marketHint}&limit=10`,
         controller.signal,
       )
-        .then((response) => setResults(response.data.candidates))
+        .then((response) => {
+          if (controller.signal.aborted) return;
+          setResults(response.data.candidates);
+          setSearchContext(submitted);
+        })
         .catch((caught: unknown) => {
           if (!controller.signal.aborted) {
             setError(caught instanceof Error ? caught.message : "Asset search failed.");
@@ -62,12 +74,15 @@ export function GlobalAssetSearch({
   }, [marketHint, open, query]);
 
   const resolve = async (candidate: AssetSearchResultDto): Promise<string> => {
-    if (candidate.existingAssetId !== null) return candidate.existingAssetId;
+    if (searchContext === null) {
+      throw new Error("Search again before resolving this asset.");
+    }
     const response = await mutateApi<AssetDto>("/api/v1/assets/resolve", "POST", {
+      query: searchContext.query,
       provider: candidate.provider,
       providerSymbol: candidate.providerSymbol,
       displaySymbol: candidate.displaySymbol,
-      marketHint,
+      marketHint: searchContext.marketHint,
     });
     if (response === null) throw new Error("The asset could not be resolved.");
     return response.data.id;
@@ -80,7 +95,9 @@ export function GlobalAssetSearch({
       const assetId = await resolve(candidate);
       onOpenChange(false);
       setQuery("");
-      router.push(`/watchlist/${assetId}`);
+      setResults([]);
+      setSearchContext(null);
+      requestGuardedWorkspaceNavigation(`/watchlist/${assetId}`, (href) => router.push(href));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The asset could not be opened.");
     } finally {
@@ -97,6 +114,8 @@ export function GlobalAssetSearch({
       await mutate("/api/v1/watchlist");
       onOpenChange(false);
       setQuery("");
+      setResults([]);
+      setSearchContext(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The asset could not be added.");
     } finally {
@@ -125,14 +144,24 @@ export function GlobalAssetSearch({
             value={query}
             maxLength={100}
             placeholder="AAPL, D05, EUR/USD…"
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setResults([]);
+              setSearchContext(null);
+              setError(null);
+            }}
           />
         </Field>
         <Field label="Market" htmlFor="global-asset-market">
           <Select
             id="global-asset-market"
             value={marketHint}
-            onChange={(event) => setMarketHint(event.target.value as MarketHint)}
+            onChange={(event) => {
+              setMarketHint(event.target.value as MarketHint);
+              setResults([]);
+              setSearchContext(null);
+              setError(null);
+            }}
           >
             <option value="US">United States</option>
             <option value="SG">Singapore</option>

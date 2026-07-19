@@ -90,6 +90,20 @@ export interface AssetSearchDto {
   readonly cache: CacheMetadataDto;
 }
 
+interface AssetResolutionInput {
+  readonly query: string;
+  readonly provider: ProviderName;
+  readonly providerSymbol: string;
+  readonly displaySymbol: string;
+  readonly marketHint?: "US" | "SG" | "FOREX";
+}
+
+interface ConfirmedCandidate {
+  readonly candidate: AssetCandidate;
+  readonly currency: string;
+  readonly quoteConfirmed: boolean;
+}
+
 export interface AssetDetailDto {
   readonly asset: AssetDto;
   readonly quote: QuoteSectionDto;
@@ -259,6 +273,43 @@ function providerRef(asset: AssetRecord): ProviderAssetRef {
   };
 }
 
+function normalizeResolutionQuery(query: string): string {
+  const normalized = query.trim();
+  if (normalized.length < 1 || normalized.length > 100) {
+    throw new AppError({
+      code: "INVALID_REQUEST",
+      status: 400,
+      message: "The asset search query must contain between 1 and 100 characters.",
+    });
+  }
+  return normalized;
+}
+
+function isCompleteCanonicalAsset(asset: AssetRecord): boolean {
+  return (
+    asset.enrichmentStatus === "RESOLVED" &&
+    asset.name !== null &&
+    asset.assetType !== "UNKNOWN" &&
+    asset.nativeCurrency.trim().length > 0
+  );
+}
+
+function marketHintForAsset(asset: AssetRecord): "US" | "SG" | "FOREX" | undefined {
+  if (asset.assetType.startsWith("US_")) return "US";
+  if (asset.assetType.startsWith("SG_")) return "SG";
+  if (asset.assetType === "FOREX") return "FOREX";
+  return undefined;
+}
+
+function isAssetWriteConflict(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "ASSET_WRITE_CONFLICT"
+  );
+}
+
 function periodForRange(
   range: ChartRange,
   now: Date,
@@ -326,59 +377,53 @@ export class MarketWorkspaceService {
     };
   }
 
-  public async resolveAsset(input: {
-    readonly provider: ProviderName;
-    readonly providerSymbol: string;
-    readonly displaySymbol: string;
-    readonly marketHint?: "US" | "SG" | "FOREX";
-  }): Promise<{ readonly asset: AssetDto; readonly created: boolean }> {
+  public async resolveAsset(
+    input: AssetResolutionInput,
+  ): Promise<{ readonly asset: AssetDto; readonly created: boolean }> {
+    const query = normalizeResolutionQuery(input.query);
     const providerSymbol = input.providerSymbol.trim().toUpperCase();
     const existing = this.dependencies.assets.findByProviderSymbol(input.provider, providerSymbol);
-    if (existing !== null) return { asset: toAssetDto(existing), created: false };
-
-    const result = await this.dependencies.marketData.execute({
-      capability: "SEARCH",
-      request: {
-        query: providerSymbol,
-        marketHint: input.marketHint,
-        limit: 20,
-      },
-    });
-    const candidate = result.data?.find(
-      (value) =>
-        value.provider === input.provider &&
-        value.providerSymbol.toUpperCase() === providerSymbol &&
-        value.displaySymbol.localeCompare(input.displaySymbol, undefined, {
-          sensitivity: "accent",
-        }) === 0,
-    );
-    if (candidate === undefined || candidate.currency === null) {
-      throw new AppError({
-        code: "NOT_FOUND",
-        status: 404,
-        message: "The selected provider identity could not be confirmed.",
-      });
+    if (existing !== null && isCompleteCanonicalAsset(existing)) {
+      return { asset: toAssetDto(existing), created: false };
     }
-    const asset = this.dependencies.assets.upsertCanonical({
-      provider: candidate.provider,
-      providerSymbol: candidate.providerSymbol,
-      displaySymbol: candidate.displaySymbol,
-      name: candidate.name,
-      assetType: candidate.assetType,
-      exchangeCode: candidate.exchangeCode,
-      exchangeName: candidate.exchangeName,
-      exchangeTimezone: candidate.exchangeTimezone,
-      nativeCurrency: candidate.currency,
-      providerId: candidate.providerId ?? null,
-      metadataSource: "PROVIDER",
-      enrichmentStatus: "RESOLVED",
-      enrichmentErrorCode: null,
-    });
-    await this.dependencies.marketData.execute(
-      { assets: [providerRef(asset)], capability: "QUOTE" },
-      { assetId: asset.id },
-    );
-    return { asset: toAssetDto(asset), created: true };
+
+    const confirmed = await this.confirmCandidate({ ...input, query, providerSymbol }, existing);
+    const asset = this.persistConfirmedCandidate(confirmed, existing);
+    if (!confirmed.quoteConfirmed) {
+      await this.dependencies.marketData.execute(
+        { assets: [providerRef(asset)], capability: "QUOTE" },
+        { assetId: asset.id },
+      );
+    }
+    return { asset: toAssetDto(asset), created: existing === null };
+  }
+
+  public async enrichAsset(assetId: string): Promise<AssetDto> {
+    const existing = this.requireAsset(assetId);
+    if (isCompleteCanonicalAsset(existing)) return toAssetDto(existing);
+
+    try {
+      const confirmed = await this.confirmCandidate(
+        {
+          query: existing.providerSymbol,
+          provider: existing.provider,
+          providerSymbol: existing.providerSymbol,
+          displaySymbol: existing.displaySymbol,
+          marketHint: marketHintForAsset(existing),
+        },
+        existing,
+      );
+      return toAssetDto(this.persistConfirmedCandidate(confirmed, existing));
+    } catch (error) {
+      if (
+        isAssetWriteConflict(error) ||
+        (error instanceof AppError &&
+          (error.code === "NOT_FOUND" || error.code === "VERSION_CONFLICT"))
+      ) {
+        return toAssetDto(this.requireAsset(assetId));
+      }
+      throw error;
+    }
   }
 
   public async quotesForAssets(
@@ -693,6 +738,103 @@ export class MarketWorkspaceService {
       });
     }
     return asset;
+  }
+
+  private async confirmCandidate(
+    input: AssetResolutionInput,
+    existing: AssetRecord | null,
+  ): Promise<ConfirmedCandidate> {
+    const providerSymbol = input.providerSymbol.trim().toUpperCase();
+    const result = await this.dependencies.marketData.execute({
+      capability: "SEARCH",
+      request: {
+        query: normalizeResolutionQuery(input.query),
+        marketHint: input.marketHint,
+        limit: 10,
+      },
+    });
+    const candidate = result.data?.find(
+      (value) =>
+        value.provider === input.provider &&
+        value.providerSymbol.toUpperCase() === providerSymbol &&
+        value.displaySymbol.localeCompare(input.displaySymbol.trim(), undefined, {
+          sensitivity: "accent",
+        }) === 0,
+    );
+    if (candidate === undefined) {
+      throw new AppError({
+        code: "NOT_FOUND",
+        status: 404,
+        message: "The selected provider identity could not be confirmed.",
+      });
+    }
+    if (candidate.currency !== null) {
+      return { candidate, currency: candidate.currency, quoteConfirmed: false };
+    }
+
+    const quoteResult = await this.dependencies.marketData.execute(
+      {
+        assets: [
+          {
+            provider: candidate.provider,
+            providerId: candidate.providerId,
+            providerSymbol: candidate.providerSymbol,
+          },
+        ],
+        capability: "QUOTE",
+      },
+      existing === null ? {} : { assetId: existing.id },
+    );
+    const quote = quoteResult.data?.get(candidate.providerSymbol);
+    if (
+      quote === undefined ||
+      !quote.ok ||
+      quote.value.provider !== candidate.provider ||
+      quote.value.providerSymbol.toUpperCase() !== providerSymbol ||
+      quote.value.currency.trim().length === 0
+    ) {
+      throw new AppError({
+        code: "NOT_FOUND",
+        status: 404,
+        message: "The selected provider identity could not be confirmed.",
+      });
+    }
+    return { candidate, currency: quote.value.currency, quoteConfirmed: true };
+  }
+
+  private persistConfirmedCandidate(
+    confirmed: ConfirmedCandidate,
+    existing: AssetRecord | null,
+  ): AssetRecord {
+    const { candidate, currency } = confirmed;
+    try {
+      return this.dependencies.assets.upsertCanonical({
+        ...(existing === null ? {} : { id: existing.id }),
+        provider: candidate.provider,
+        providerSymbol: candidate.providerSymbol,
+        displaySymbol: candidate.displaySymbol,
+        name: candidate.name,
+        assetType: candidate.assetType,
+        exchangeCode: candidate.exchangeCode,
+        exchangeName: candidate.exchangeName,
+        exchangeTimezone: candidate.exchangeTimezone,
+        nativeCurrency: currency,
+        providerId: candidate.providerId ?? null,
+        metadataSource: "PROVIDER",
+        enrichmentStatus: "RESOLVED",
+        enrichmentErrorCode: null,
+      });
+    } catch (error) {
+      if (isAssetWriteConflict(error)) {
+        throw new AppError({
+          code: "VERSION_CONFLICT",
+          status: 409,
+          message: "The existing asset metadata is incompatible and was left unchanged.",
+          cause: error,
+        });
+      }
+      throw error;
+    }
   }
 }
 

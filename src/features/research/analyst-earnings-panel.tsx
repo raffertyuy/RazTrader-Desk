@@ -1,7 +1,13 @@
 "use client";
 
 import { AsyncRegion, type AsyncRegionState } from "@/components/ui/async-region";
-import type { AnalystTargetDto, EarningsEventDto } from "@/lib/client/contracts/market-data";
+import { MarketDataTimestamp } from "@/features/market-data/provenance";
+import type {
+  AnalystTargetDto,
+  AssetType,
+  EarningsEventDto,
+} from "@/lib/client/contracts/market-data";
+import { formatPrice } from "@/lib/presentation/numbers";
 
 import styles from "./research-workspace.module.css";
 
@@ -12,9 +18,11 @@ function valueOrUnavailable(value: string | number | null): string {
 export function AnalystTargetsPanel({
   state,
   onRetry,
+  assetType,
 }: Readonly<{
   state: AsyncRegionState<AnalystTargetDto>;
   onRetry: () => void;
+  assetType: AssetType;
 }>) {
   return (
     <AsyncRegion
@@ -29,19 +37,35 @@ export function AnalystTargetsPanel({
           <dl className={styles.compactGrid}>
             <div>
               <dt>Low</dt>
-              <dd>{valueOrUnavailable(data.low)}</dd>
+              <dd>
+                {data.low === null
+                  ? "Unavailable"
+                  : formatPrice(data.low, { assetType, currency: data.currency ?? undefined })}
+              </dd>
             </div>
             <div>
               <dt>Mean</dt>
-              <dd>{valueOrUnavailable(data.mean)}</dd>
+              <dd>
+                {data.mean === null
+                  ? "Unavailable"
+                  : formatPrice(data.mean, { assetType, currency: data.currency ?? undefined })}
+              </dd>
             </div>
             <div>
               <dt>Median</dt>
-              <dd>{valueOrUnavailable(data.median)}</dd>
+              <dd>
+                {data.median === null
+                  ? "Unavailable"
+                  : formatPrice(data.median, { assetType, currency: data.currency ?? undefined })}
+              </dd>
             </div>
             <div>
               <dt>High</dt>
-              <dd>{valueOrUnavailable(data.high)}</dd>
+              <dd>
+                {data.high === null
+                  ? "Unavailable"
+                  : formatPrice(data.high, { assetType, currency: data.currency ?? undefined })}
+              </dd>
             </div>
             <div>
               <dt>Analysts</dt>
@@ -81,7 +105,7 @@ export function EarningsPanel({
           <ul className={styles.eventList}>
             {data.events.map((event) => (
               <li key={`${event.date}:${String(event.isEstimate)}`}>
-                <time dateTime={event.date}>{event.date}</time>
+                <MarketDataTimestamp label="Earnings date" value={event.date} />
                 <span>{event.isEstimate === true ? "Estimate" : "Reported"}</span>
               </li>
             ))}

@@ -9,6 +9,7 @@ import {
   useMarketDataPresentation,
 } from "@/features/market-data/presentation-context";
 import { AssetSearchDialog } from "@/features/watchlist/asset-search-dialog";
+import { MarketWorkspaceFrame } from "@/features/market-workspace/market-workspace-frame";
 
 import { DesktopShell } from "./desktop-shell";
 import { DesktopViewportGate } from "./desktop-viewport-gate";
@@ -67,7 +68,9 @@ function WorkspaceChromeContents({ children }: Readonly<{ children: ReactNode }>
         onOpenAssetSearch={openAssetSearch}
         onOpenSettings={() => setSettingsOpen(true)}
       >
-        <WorkspaceNoticeProvider>{children}</WorkspaceNoticeProvider>
+        <WorkspaceNoticeProvider>
+          <MarketWorkspaceFrame>{children}</MarketWorkspaceFrame>
+        </WorkspaceNoticeProvider>
       </DesktopShell>
       <AssetSearchDialog
         open={assetSearchOpen}

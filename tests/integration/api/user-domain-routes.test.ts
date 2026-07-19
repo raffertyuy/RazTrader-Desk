@@ -8,6 +8,7 @@ import { createWatchlistHandlers } from "@/app/api/v1/watchlist/handlers";
 
 const ORIGIN = "http://127.0.0.1:3000";
 const ASSET_ID = "11111111-1111-4111-8111-111111111111";
+const MEMBERSHIP_ID = "44444444-4444-4444-8444-444444444444";
 const EVENT_ID = "22222222-2222-4222-8222-222222222222";
 const TARGET_ID = "33333333-3333-4333-8333-333333333333";
 const NOW = "2026-07-14T00:00:00.000Z";
@@ -82,6 +83,64 @@ describe("local user-domain route handlers", () => {
     expect(await stale.json()).toMatchObject({ error: { code: "VERSION_CONFLICT" } });
   });
 
+  it("keeps Watchlist ETags stable across volatile quote/metadata changes and rejects membership changes", async () => {
+    const membership = {
+      membershipId: MEMBERSHIP_ID,
+      asset: { id: ASSET_ID, name: "Apple Inc.", version: 1 },
+      order: 0,
+      addedAt: NOW,
+      quote: { cache: { ageSeconds: 1, state: "FRESH" }, data: { regularMarketPrice: "200" } },
+    };
+    let current = { items: [membership], version: 10, updatedAt: NOW };
+    const reorder = vi.fn(() => current);
+    const handlers = createWatchlistHandlers({
+      service: { read: () => current, add: vi.fn(), remove: vi.fn(), reorder },
+    });
+
+    const first = await handlers.get(request("/api/v1/watchlist"));
+    const firstEtag = first.headers.get("etag")!;
+    current = {
+      items: [
+        {
+          ...membership,
+          asset: { ...membership.asset, name: "Apple", version: 99 },
+          quote: {
+            cache: { ageSeconds: 90, state: "CACHED" },
+            data: { regularMarketPrice: "201" },
+          },
+        },
+      ],
+      version: 10,
+      updatedAt: "2026-07-14T00:01:30.000Z",
+    };
+    const afterQuoteRefresh = await handlers.get(request("/api/v1/watchlist"));
+    expect(afterQuoteRefresh.headers.get("etag")).toBe(firstEtag);
+
+    const reordered = await handlers.reorder(
+      request("/api/v1/watchlist/order", {
+        method: "PUT",
+        headers: { "if-match": firstEtag },
+        body: { assetIds: [ASSET_ID] },
+      }),
+    );
+    expect(reordered.status).toBe(200);
+
+    current = {
+      ...current,
+      items: [{ ...current.items[0]!, membershipId: "55555555-5555-4555-8555-555555555555" }],
+      version: 11,
+    };
+    const staleMembership = await handlers.reorder(
+      request("/api/v1/watchlist/order", {
+        method: "PUT",
+        headers: { "if-match": firstEtag },
+        body: { assetIds: [ASSET_ID] },
+      }),
+    );
+    expect(staleMembership.status).toBe(412);
+    expect(reorder).toHaveBeenCalledTimes(1);
+  });
+
   it("adds and idempotently removes watchlist membership with same-origin enforcement", async () => {
     const add = vi.fn(() => ({ item: { asset: { id: ASSET_ID } }, created: true }));
     const remove = vi.fn(() => true);
@@ -118,6 +177,29 @@ describe("local user-domain route handlers", () => {
     );
     expect(forbidden.status).toBe(403);
     expect(add).not.toHaveBeenCalled();
+  });
+
+  it("forwards only the requested visible assets to the Watchlist refresh boundary", async () => {
+    const refresh = vi.fn(async () => ({
+      outcomes: [{ assetId: ASSET_ID, section: "QUOTE", outcome: "REFRESHED" }],
+    }));
+    const handlers = createWatchlistHandlers({
+      service: { read: () => watchlist, add: vi.fn(), remove: vi.fn(), reorder: vi.fn() },
+      refreshService: { refresh },
+    });
+
+    const response = await handlers.refresh(
+      request("/api/v1/watchlist/refresh", {
+        method: "POST",
+        body: { visibleAssetIds: [ASSET_ID] },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(refresh).toHaveBeenCalledWith([ASSET_ID]);
+    expect(await response.json()).toMatchObject({
+      data: { outcomes: [{ assetId: ASSET_ID, section: "QUOTE", outcome: "REFRESHED" }] },
+    });
   });
 
   it("returns the exact position detail shape and validates portfolio base currency", async () => {

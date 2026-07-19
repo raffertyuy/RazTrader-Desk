@@ -84,7 +84,7 @@ test("invalid restore is rejected before a focused whole-dataset replacement", a
 }, testInfo) => {
   test.skip(
     testInfo.project.name !== "desktop-chromium",
-    "The canonical desktop restore flow runs once at 1440x900.",
+    "The canonical desktop restore flow runs once at the supported 1280x720 viewport.",
   );
   await installFunctionalAppRoutes(page);
   const previewBodies: string[] = [];
@@ -127,6 +127,23 @@ test("invalid restore is rejected before a focused whole-dataset replacement", a
 
   await page.goto("/portfolio");
   await expect(page).toHaveURL("/portfolio");
+  await expect(page.getByRole("complementary", { name: "Market navigator" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Portfolio navigation" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Watchlist navigation" })).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Portfolio navigation" })
+      .locator('[data-navigator-row="portfolio-overview"]')
+      .getByRole("link"),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByRole("navigation", { name: "Primary workspace" }).getByRole("link", {
+      name: "Import",
+    }),
+  ).toBeVisible();
+  const detail = page.getByRole("region", { name: "Market workspace detail" });
+  await expect(detail.getByRole("link", { name: /^Back\b/i })).toHaveCount(0);
+  await expect(detail.getByRole("button", { name: /^Back\b/i })).toHaveCount(0);
   const portfolio = page.getByRole("table", { name: "Current portfolio positions" });
   await expect(portfolio.getByRole("row")).toHaveCount(9);
   const { trigger, dialog } = await openDataSafety(page);
@@ -196,6 +213,8 @@ test("invalid restore is rejected before a focused whole-dataset replacement", a
   await dialog.getByRole("button", { name: "Close Local backup & restore" }).click();
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
+  await expect(page.getByRole("navigation", { name: "Portfolio navigation" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Watchlist navigation" })).toBeVisible();
   expect(problems.consoleErrors).toEqual([expect.stringContaining("422 (Unprocessable Entity)")]);
   expect(problems.pageErrors).toEqual([]);
   expect(problems.failedRequests).toEqual([]);

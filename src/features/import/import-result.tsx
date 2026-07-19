@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { formatMoney } from "@/lib/presentation/numbers";
 
 import type { ImportWorkflowController } from "./use-import-workflow";
 import styles from "./import-workspace.module.css";
@@ -62,7 +63,7 @@ export function ImportResult({ workflow }: Readonly<{ workflow: ImportWorkflowCo
             {result.nativeCostBasisByCurrency.map((entry) => (
               <li key={entry.currency}>
                 <strong>{entry.currency}</strong>
-                <span>{entry.amount}</span>
+                <span title={entry.amount}>{formatMoney(entry.amount)}</span>
               </li>
             ))}
           </ul>

@@ -2,6 +2,7 @@ import { isIP } from "node:net";
 import { isAbsolute, resolve } from "node:path";
 
 import { z } from "zod";
+import { isIanaTimezone } from "@/lib/time";
 
 const rawEnvironmentSchema = z.object({
   RAZ_DATA_DIR: z.string().trim().min(1).optional(),
@@ -11,6 +12,7 @@ const rawEnvironmentSchema = z.object({
   RAZ_IBKR_BASE_URL: z.string().trim().min(1).optional(),
   RAZ_IBKR_TLS_MODE: z.enum(["strict", "local-self-signed"]).optional(),
   RAZ_LAN_MODE: z.enum(["true", "false"]).optional(),
+  RAZ_DEFAULT_TIMEZONE: z.string().trim().min(1).max(100).refine(isIanaTimezone).optional(),
 });
 
 export type MarketDataMode = "yahoo" | "hybrid" | "ibkr" | "offline" | "fixture";
@@ -33,6 +35,7 @@ export interface RuntimeConfig {
   readonly providerLabel: string;
   readonly lanMode: boolean;
   readonly ibkr: IbkrRuntimeConfig;
+  readonly defaultTimezone: string;
 }
 
 export class ConfigError extends Error {
@@ -165,6 +168,7 @@ export function loadConfig(
       loginUrl: `${ibkrUrl.origin}/`,
       tlsMode: ibkrTlsMode,
     },
+    defaultTimezone: parsed.data.RAZ_DEFAULT_TIMEZONE ?? "Asia/Singapore",
   };
 }
 
@@ -174,6 +178,7 @@ export function publicConfigDiagnostics(config: RuntimeConfig): Readonly<Record<
     fixtureData: config.fixtureData,
     providerLabel: config.providerLabel,
     lanMode: config.lanMode,
+    defaultTimezone: config.defaultTimezone,
     dataDirectoryConfigured: true,
     databaseConfigured: true,
     ibkr: {

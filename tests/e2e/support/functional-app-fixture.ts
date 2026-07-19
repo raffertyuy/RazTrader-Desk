@@ -580,7 +580,11 @@ function quoteFor(asset: FixtureAsset) {
               ? "449.2"
               : price,
           regularMarketVolume:
-            asset.assetType === "FOREX" ? null : `${2_000_000 + ordinal * 125_000}`,
+            asset.assetType === "FOREX"
+              ? null
+              : asset.displaySymbol === "BRK.B"
+                ? "123456789012345678901234567890"
+                : `${2_000_000 + ordinal * 125_000}`,
           regularMarketChange: appleQuote ? "2.39" : asset.id === fixtureAssetId ? "3.26" : change,
           regularMarketChangePercent: appleQuote
             ? "1.14"
@@ -740,6 +744,37 @@ function importPreview(
 export interface FunctionalFixtureOptions {
   readonly incompleteFx?: boolean;
   readonly unavailablePosition?: boolean;
+  readonly emptyWatchlist?: boolean;
+  readonly emptyPortfolio?: boolean;
+  readonly responseDelayMs?: number;
+  readonly responseDelayByAssetId?: Readonly<Record<string, number>>;
+}
+
+const maxFixtureDelayMs = 5_000;
+
+function boundedDelay(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) return 0;
+  return Math.min(maxFixtureDelayMs, Math.max(0, Math.trunc(value)));
+}
+
+function assetIdFromPath(pathname: string): string | null {
+  const match = pathname.match(/^\/api\/v1\/(?:assets|positions)\/([^/]+)/);
+  return match?.[1] === undefined ? null : decodeURIComponent(match[1]);
+}
+
+async function waitForFixtureResponse(
+  pathname: string,
+  options: FunctionalFixtureOptions,
+): Promise<void> {
+  const assetId = assetIdFromPath(pathname);
+  const delay = boundedDelay(
+    (assetId === null ? undefined : options.responseDelayByAssetId?.[assetId]) ??
+      options.responseDelayMs,
+  );
+  if (delay === 0) return;
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, delay);
+  });
 }
 
 const densePositionValues = [
@@ -833,7 +868,26 @@ const densePositionValues = [
   },
 ] as const;
 
-function densePortfolio(options: FunctionalFixtureOptions) {
+function densePortfolio(options: FunctionalFixtureOptions, baseCurrency = "SGD") {
+  if (options.emptyPortfolio === true) {
+    return {
+      positions: [],
+      nativeSubtotals: [],
+      baseAggregate: {
+        baseCurrency,
+        marketValue: "0",
+        costBasis: "0",
+        unrealizedResult: "0",
+        realizedResult: "0",
+        dailyMovement: "0",
+        complete: true,
+        missingCurrencies: [],
+        conversions: [],
+      },
+      version: 1,
+      calculatedAt: now,
+    };
+  }
   const positions = densePositionValues.map((values) => {
     const asset =
       options.unavailablePosition === true && values.assetIndex === 4
@@ -858,6 +912,51 @@ function densePortfolio(options: FunctionalFixtureOptions) {
     };
   });
 
+  const usdConversion = {
+    fromCurrency: "SGD",
+    toCurrency: "USD",
+    providerSymbol: "USDSGD=X",
+    rate: "0.74074074074074074074074074074074074074074074074074",
+    direction: "INVERTED" as const,
+    sourceTimestamp: now,
+    cache: cacheMetadata("FRESH", "FOREX_WEEKDAY"),
+  };
+  const usdBaseAggregate = options.incompleteFx
+    ? {
+        baseCurrency: "USD",
+        marketValue: null,
+        costBasis: null,
+        unrealizedResult: null,
+        realizedResult: null,
+        dailyMovement: null,
+        complete: false,
+        missingCurrencies: ["SGD"],
+        conversions: [],
+      }
+    : options.unavailablePosition === true
+      ? {
+          baseCurrency: "USD",
+          marketValue: null,
+          costBasis: "24559.125925925925925925925925925925925925925925926",
+          unrealizedResult: null,
+          realizedResult: "243.31851851851851851851851851851851851851851851852",
+          dailyMovement: null,
+          complete: false,
+          missingCurrencies: [],
+          conversions: [usdConversion],
+        }
+      : {
+          baseCurrency: "USD",
+          marketValue: "25966.717777777777777777777777777777777777777777778",
+          costBasis: "24559.125925925925925925925925925925925925925925926",
+          unrealizedResult: "1407.5918518518518518518518518518518518518518518518",
+          realizedResult: "243.31851851851851851851851851851851851851851851852",
+          dailyMovement: "13.522962962962962962962962962962962962962962962963",
+          complete: true,
+          missingCurrencies: [],
+          conversions: [usdConversion],
+        };
+
   return {
     positions,
     nativeSubtotals: [
@@ -880,63 +979,193 @@ function densePortfolio(options: FunctionalFixtureOptions) {
         complete: true,
       },
     ],
-    baseAggregate: options.incompleteFx
-      ? {
-          baseCurrency: "SGD",
-          marketValue: null,
-          costBasis: null,
-          unrealizedResult: null,
-          realizedResult: null,
-          dailyMovement: null,
-          complete: false,
-          missingCurrencies: ["USD"],
-          conversions: [],
-        }
-      : options.unavailablePosition === true
-        ? {
-            baseCurrency: "SGD",
-            marketValue: null,
-            costBasis: "33154.82",
-            unrealizedResult: null,
-            realizedResult: "328.48",
-            dailyMovement: null,
-            complete: false,
-            missingCurrencies: [],
-            conversions: [
-              {
-                fromCurrency: "USD",
-                toCurrency: "SGD",
-                providerSymbol: "USDSGD=X",
-                rate: "1.35",
-                direction: "DIRECT",
-                sourceTimestamp: now,
-                cache: cacheMetadata("FRESH", "FOREX_WEEKDAY"),
+    baseAggregate:
+      baseCurrency === "USD"
+        ? usdBaseAggregate
+        : options.incompleteFx
+          ? {
+              baseCurrency: "SGD",
+              marketValue: null,
+              costBasis: null,
+              unrealizedResult: null,
+              realizedResult: null,
+              dailyMovement: null,
+              complete: false,
+              missingCurrencies: ["USD"],
+              conversions: [],
+            }
+          : options.unavailablePosition === true
+            ? {
+                baseCurrency: "SGD",
+                marketValue: null,
+                costBasis: "33154.82",
+                unrealizedResult: null,
+                realizedResult: "328.48",
+                dailyMovement: null,
+                complete: false,
+                missingCurrencies: [],
+                conversions: [
+                  {
+                    fromCurrency: "USD",
+                    toCurrency: "SGD",
+                    providerSymbol: "USDSGD=X",
+                    rate: "1.35",
+                    direction: "DIRECT",
+                    sourceTimestamp: now,
+                    cache: cacheMetadata("FRESH", "FOREX_WEEKDAY"),
+                  },
+                ],
+              }
+            : {
+                baseCurrency: "SGD",
+                marketValue: "35054.069",
+                costBasis: "33154.82",
+                unrealizedResult: "1899.249",
+                realizedResult: "328.48",
+                dailyMovement: "18.256",
+                complete: true,
+                missingCurrencies: [],
+                conversions: [
+                  {
+                    fromCurrency: "USD",
+                    toCurrency: "SGD",
+                    providerSymbol: "USDSGD=X",
+                    rate: "1.35",
+                    direction: "DIRECT",
+                    sourceTimestamp: now,
+                    cache: cacheMetadata("FRESH", "FOREX_WEEKDAY"),
+                  },
+                ],
               },
-            ],
-          }
-        : {
-            baseCurrency: "SGD",
-            marketValue: "35054.069",
-            costBasis: "33154.82",
-            unrealizedResult: "1899.249",
-            realizedResult: "328.48",
-            dailyMovement: "18.256",
-            complete: true,
-            missingCurrencies: [],
-            conversions: [
-              {
-                fromCurrency: "USD",
-                toCurrency: "SGD",
-                providerSymbol: "USDSGD=X",
-                rate: "1.35",
-                direction: "DIRECT",
-                sourceTimestamp: now,
-                cache: cacheMetadata("FRESH", "FOREX_WEEKDAY"),
-              },
-            ],
-          },
     version: 1,
     calculatedAt: now,
+  };
+}
+
+function researchDetail(asset: FixtureAsset) {
+  const quote = quoteFor(asset);
+  const quoteData = quote.data;
+  const unavailable = quoteData === null;
+  const primary = asset.id === fixtureAssetId;
+  const longValue = asset.displaySymbol === "BRK.B";
+  return {
+    asset,
+    quote,
+    fundamentals: {
+      data:
+        quoteData === null
+          ? null
+          : {
+              currency: asset.nativeCurrency,
+              open: quoteData.regularMarketOpen,
+              previousClose: quoteData.regularMarketPreviousClose,
+              dayLow: quoteData.regularMarketDayLow,
+              dayHigh: quoteData.regularMarketDayHigh,
+              fiftyTwoWeekLow: primary ? "344.77" : "95.123",
+              fiftyTwoWeekHigh: primary ? "468.35" : "650.987",
+              volume: quoteData.regularMarketVolume,
+              averageVolume: longValue ? "98765432109876543210987654321" : "22600000",
+              marketCapitalization: longValue
+                ? "123456789012345678901234567890.1234"
+                : "3330000000000",
+              trailingPe: "36.7",
+              forwardPe: "31.2",
+              trailingEps: "12.22",
+              forwardEps: "14.31",
+              dividendRate: asset.assetType === "FOREX" ? null : "3.32",
+              dividendYield: asset.assetType === "FOREX" ? null : "0.74",
+              exDividendDate: asset.assetType === "FOREX" ? null : "2026-08-20T00:00:00.000Z",
+            },
+      cache: quote.cache,
+    },
+    analystTarget: {
+      data:
+        unavailable || asset.assetType === "FOREX"
+          ? null
+          : {
+              currency: asset.nativeCurrency,
+              low: primary ? "390" : "90",
+              mean: primary ? "505" : "125",
+              median: primary ? "500" : "121",
+              high: primary ? "600" : "175",
+              analystCount: primary ? 42 : 27,
+              source: "Recorded fixture",
+              asOf: now,
+              horizon: "12 months",
+            },
+      cache: quote.cache,
+    },
+    earnings: {
+      events:
+        unavailable || asset.assetType === "FOREX"
+          ? []
+          : [{ date: "2026-07-28T20:00:00.000Z", isEstimate: true }],
+      cache: quote.cache,
+    },
+    dividends: {
+      events:
+        unavailable || asset.assetType === "FOREX"
+          ? []
+          : [
+              {
+                id: `${asset.id}-dividend-2026-q2`,
+                exDate: "2026-05-21T00:00:00.000Z",
+                paymentDate: "2026-06-11T00:00:00.000Z",
+                amount: "0.83",
+                currency: asset.nativeCurrency,
+              },
+            ],
+      annualTotals:
+        unavailable || asset.assetType === "FOREX"
+          ? []
+          : [
+              {
+                year: 2026,
+                amount: "1.66",
+                currency: asset.nativeCurrency,
+                classification: "CALCULATED" as const,
+              },
+            ],
+      recordedYearCount: unavailable || asset.assetType === "FOREX" ? 0 : 1,
+      consecutivePaymentYears: unavailable || asset.assetType === "FOREX" ? 0 : 1,
+      cache: quote.cache,
+    },
+  };
+}
+
+function researchChart(asset: FixtureAsset) {
+  const quote = quoteFor(asset);
+  const ordinal = Math.max(
+    1,
+    denseWatchlistAssets.findIndex((candidate) => candidate.id === asset.id) + 1,
+  );
+  const bars =
+    quote.data === null
+      ? []
+      : Array.from({ length: 60 }, (_, index) => {
+          const open = asset.id === fixtureAssetId ? 390 + index : 70 + ordinal * 20 + index;
+          return {
+            time: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
+            open: open.toString(),
+            high: (open + 4).toString(),
+            low: (open - 3).toString(),
+            close: (open + 2).toString(),
+            adjustedClose: (open + 2).toString(),
+            volume: (2_000_000 + ordinal * 125_000 + index * 10_000).toString(),
+          };
+        });
+  const detail = researchDetail(asset);
+  return {
+    assetId: asset.id,
+    currency: asset.nativeCurrency,
+    exchangeTimezone: asset.exchangeTimezone,
+    range: "ONE_YEAR",
+    interval: "1d",
+    priceBasis: "RAW",
+    bars,
+    dividends: detail.dividends.events,
+    splits: [],
+    cache: quote.cache,
   };
 }
 
@@ -950,7 +1179,7 @@ export async function installFunctionalAppRoutes(
   const knownAssets = new Map<string, FixtureAsset>(
     [...denseWatchlistAssets, apple].map((asset) => [asset.id, asset] as const),
   );
-  let watchlistAssets: FixtureAsset[] = [...denseWatchlistAssets];
+  let watchlistAssets: FixtureAsset[] = options.emptyWatchlist ? [] : [...denseWatchlistAssets];
   let watchlistVersion = 1;
   let ledgerVersion = 1;
   let targetVersion = 1;
@@ -1042,6 +1271,7 @@ export async function installFunctionalAppRoutes(
 
   const watchlistSnapshot = () => ({
     items: watchlistAssets.map((asset, order) => ({
+      membershipId: asset.id,
       asset,
       order,
       addedAt: now,
@@ -1055,6 +1285,7 @@ export async function installFunctionalAppRoutes(
   const targetEtag = () => `"targets-${targetVersion}"`;
   const thesisEtag = () => (thesis === null ? '"thesis-empty"' : `"thesis-${thesisVersion}"`);
   const watchlistEtag = () => `"watchlist-${watchlistVersion}"`;
+  const portfolioSnapshot = () => densePortfolio(options, preferences.baseCurrency);
 
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
@@ -1067,6 +1298,10 @@ export async function installFunctionalAppRoutes(
       headers: await request.allHeaders(),
       body,
     });
+
+    if (request.method() === "GET") {
+      await waitForFixtureResponse(pathname, options);
+    }
 
     if (request.method() === "GET" && pathname === "/api/v1/preferences") {
       await fulfill(route, preferences, `"preferences-${preferences.version}"`);
@@ -1094,7 +1329,7 @@ export async function installFunctionalAppRoutes(
     }
 
     if (request.method() === "GET" && pathname === "/api/v1/portfolio") {
-      await fulfill(route, densePortfolio(options));
+      await fulfill(route, portfolioSnapshot());
       return;
     }
 
@@ -1166,6 +1401,123 @@ export async function installFunctionalAppRoutes(
     }
     if (request.method() === "POST" && pathname === "/api/v1/watchlist/refresh") {
       await fulfill(route, watchlistSnapshot(), watchlistEtag());
+      return;
+    }
+
+    const detailMatch = pathname.match(/^\/api\/v1\/assets\/([^/]+)$/);
+    if (request.method() === "GET" && detailMatch !== null) {
+      const assetId = decodeURIComponent(detailMatch[1] ?? "");
+      const asset = knownAssets.get(assetId);
+      if (asset === undefined) {
+        await fulfillError(route, 404, "NOT_FOUND", "Asset not found.");
+        return;
+      }
+      await fulfill(route, researchDetail(asset));
+      return;
+    }
+    const chartMatch = pathname.match(/^\/api\/v1\/assets\/([^/]+)\/chart$/);
+    if (request.method() === "GET" && chartMatch !== null) {
+      const assetId = decodeURIComponent(chartMatch[1] ?? "");
+      const asset = knownAssets.get(assetId);
+      if (asset === undefined) {
+        await fulfillError(route, 404, "NOT_FOUND", "Asset chart not found.");
+        return;
+      }
+      const chart = researchChart(asset);
+      await fulfill(route, {
+        ...chart,
+        range: url.searchParams.get("range") ?? chart.range,
+        interval: url.searchParams.get("interval") ?? chart.interval,
+      });
+      return;
+    }
+    const newsMatch = pathname.match(/^\/api\/v1\/assets\/([^/]+)\/news$/);
+    if (request.method() === "GET" && newsMatch !== null) {
+      const assetId = decodeURIComponent(newsMatch[1] ?? "");
+      const asset = knownAssets.get(assetId);
+      if (asset === undefined) {
+        await fulfillError(route, 404, "NOT_FOUND", "Asset news not found.");
+        return;
+      }
+      await fulfill(route, { assetId, items: [], cache: quoteFor(asset).cache });
+      return;
+    }
+    const refreshMatch = pathname.match(/^\/api\/v1\/assets\/([^/]+)\/refresh$/);
+    if (request.method() === "POST" && refreshMatch !== null) {
+      const assetId = decodeURIComponent(refreshMatch[1] ?? "");
+      const asset = knownAssets.get(assetId);
+      if (asset === undefined) {
+        await fulfillError(route, 404, "NOT_FOUND", "Asset not found.");
+        return;
+      }
+      const update = (body ?? {}) as Readonly<Record<string, unknown>>;
+      const sections = Array.isArray(update.sections)
+        ? update.sections.filter((section): section is string => typeof section === "string")
+        : [];
+      await fulfill(route, {
+        outcomes: sections.map((section) => ({
+          assetId,
+          section,
+          outcome: quoteFor(asset).data === null ? "UNAVAILABLE" : "REFRESHED",
+          cache: quoteFor(asset).cache,
+        })),
+      });
+      return;
+    }
+    const positionMatch = pathname.match(/^\/api\/v1\/positions\/([^/]+)$/);
+    if (request.method() === "GET" && positionMatch !== null) {
+      const assetId = decodeURIComponent(positionMatch[1] ?? "");
+      const position = portfolioSnapshot().positions.find(
+        (candidate) => candidate.asset.id === assetId,
+      );
+      if (position === undefined) {
+        await fulfillError(route, 404, "NOT_FOUND", "Current position not found.");
+        return;
+      }
+      await fulfill(route, {
+        position,
+        ledger: assetId === fixtureAssetId ? ledgerEvents : [],
+        thesis: assetId === fixtureAssetId ? thesis : null,
+        targets: assetId === fixtureAssetId ? targets : [],
+      });
+      return;
+    }
+    const positionResourceMatch = pathname.match(
+      /^\/api\/v1\/positions\/([^/]+)\/(ledger-events|targets|thesis)$/,
+    );
+    if (request.method() === "GET" && positionResourceMatch !== null) {
+      const assetId = decodeURIComponent(positionResourceMatch[1] ?? "");
+      const resource = positionResourceMatch[2];
+      const positionExists = portfolioSnapshot().positions.some(
+        (candidate) => candidate.asset.id === assetId,
+      );
+      if (!positionExists) {
+        await fulfillError(route, 404, "NOT_FOUND", "Current position not found.");
+        return;
+      }
+      if (resource === "ledger-events") {
+        await fulfill(
+          route,
+          {
+            assetId,
+            events: assetId === fixtureAssetId ? ledgerEvents : [],
+            version: assetId === fixtureAssetId ? ledgerVersion : 1,
+          },
+          assetId === fixtureAssetId ? ledgerEtag() : `"ledger-${assetId}-1"`,
+        );
+      } else if (resource === "targets") {
+        await fulfill(
+          route,
+          assetId === fixtureAssetId ? targets : [],
+          assetId === fixtureAssetId ? targetEtag() : `"targets-${assetId}-1"`,
+        );
+      } else {
+        await fulfill(
+          route,
+          assetId === fixtureAssetId ? thesis : null,
+          assetId === fixtureAssetId ? thesisEtag() : `"thesis-${assetId}-empty"`,
+        );
+      }
       return;
     }
 

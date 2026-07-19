@@ -1,11 +1,13 @@
 "use client";
 
 import { useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
+import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Drawer } from "@/components/ui/drawer";
 import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
+import { DirtyNavigationProvider } from "@/components/workspace/dirty-navigation-provider";
 import type {
   TargetDto,
   TargetInputDto,
@@ -13,6 +15,7 @@ import type {
   ThesisDto,
   ThesisInputDto,
 } from "@/lib/client/contracts/planning";
+import { formatPrice } from "@/lib/presentation/numbers";
 
 import { isVersionConflict } from "./use-position-plan";
 import styles from "./planning.module.css";
@@ -141,6 +144,7 @@ export function ThesisEditorDrawer({
   onSave: (input: ThesisInputDto) => Promise<unknown>;
   onReloadLatest: () => Promise<unknown>;
 }>) {
+  const router = useRouter();
   const initial = useMemo(() => thesisForm(thesis), [thesis]);
   const [form, setForm] = useState<ThesisForm>(initial);
   const [dirtyPrompt, setDirtyPrompt] = useState(false);
@@ -186,7 +190,17 @@ export function ThesisEditorDrawer({
   };
 
   return (
-    <>
+    <DirtyNavigationProvider
+      dirty={open && dirty}
+      draftKind="thesis"
+      focusTargetRef={primaryRef}
+      onDiscard={() => {
+        setForm(initial);
+        setDirtyPrompt(false);
+        close();
+      }}
+      onNavigate={(href) => router.push(href)}
+    >
       <Drawer
         open={open}
         onOpenChange={(next) => {
@@ -195,6 +209,8 @@ export function ThesisEditorDrawer({
         title={title}
         description="User-entered Markdown is sanitized before display and never changes the ledger."
         closeLabel="Close thesis editor"
+        modal={false}
+        allowOutsideClose={!dirty}
         footer={
           <>
             <Button type="button" variant="quiet" disabled={busy} onClick={requestClose}>
@@ -328,11 +344,12 @@ export function ThesisEditorDrawer({
           focusSoon(primaryRef);
         }}
         onDiscard={() => {
+          setForm(initial);
           setDirtyPrompt(false);
           close();
         }}
       />
-    </>
+    </DirtyNavigationProvider>
   );
 }
 
@@ -385,6 +402,7 @@ export function TargetEditorDrawer({
   onSave: (input: TargetInputDto, idempotencyKey: string) => Promise<unknown>;
   onReloadLatest: () => Promise<unknown>;
 }>) {
+  const router = useRouter();
   const initial = useMemo(() => targetForm(target, currency), [currency, target]);
   const [form, setForm] = useState<TargetForm>(initial);
   const [dirtyPrompt, setDirtyPrompt] = useState(false);
@@ -429,7 +447,17 @@ export function TargetEditorDrawer({
   };
 
   return (
-    <>
+    <DirtyNavigationProvider
+      dirty={open && dirty}
+      draftKind="target"
+      focusTargetRef={primaryRef}
+      onDiscard={() => {
+        setForm(initial);
+        setDirtyPrompt(false);
+        close();
+      }}
+      onNavigate={(href) => router.push(href)}
+    >
       <Drawer
         open={open}
         onOpenChange={(next) => {
@@ -438,6 +466,8 @@ export function TargetEditorDrawer({
         title={title}
         description="This is a user-entered planning target, not provider analyst consensus."
         closeLabel="Close target editor"
+        modal={false}
+        allowOutsideClose={!dirty}
         footer={
           <>
             <Button type="button" variant="quiet" disabled={busy} onClick={requestClose}>
@@ -545,11 +575,12 @@ export function TargetEditorDrawer({
           focusSoon(primaryRef);
         }}
         onDiscard={() => {
+          setForm(initial);
           setDirtyPrompt(false);
           close();
         }}
       />
-    </>
+    </DirtyNavigationProvider>
   );
 }
 
@@ -596,7 +627,7 @@ export function DeleteTargetDialog({
       <p>
         {target === null
           ? "No target is selected."
-          : `${target.value} ${target.currency} will be removed from personal planning.`}
+          : `${formatPrice(target.value, { currency: target.currency })} ${target.currency} will be removed from personal planning.`}
       </p>
     </Dialog>
   );
