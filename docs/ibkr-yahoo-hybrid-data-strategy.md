@@ -3,9 +3,10 @@
 > **Historical proposal — superseded.** The authoritative first milestone is
 > [`specs/006-ibkr-yahoo-hybrid/spec.md`](../specs/006-ibkr-yahoo-hybrid/spec.md), which excludes
 > account positions, balances, activity, and Flex integration. The account/Flex phases and related
-> endpoint/configuration ideas below are not approved implementation guidance. Authenticated IBKR
-> market data is also currently held fail-closed because the vendor-required account bootstrap
-> conflicts with QR-002; see [Interactive Brokers local setup](ibkr-local-setup.md).
+> endpoint/configuration ideas below are not approved implementation guidance. The implemented
+> milestone uses IBKR only for market-data enrichment of existing local assets, with narrowly
+> quarantined session plumbing and no broker watchlist or portfolio synchronization; see
+> [Interactive Brokers local setup](ibkr-local-setup.md).
 
 **Status:** Proposed for discussion  
 **Date:** 2026-07-18  

@@ -15,20 +15,26 @@ const combined = `${gatewayClient}\n${marketDataClient}`;
 
 const allowedPaths = [
   "/iserver/auth/status",
+  "/iserver/accounts",
   "/iserver/secdef/search",
+  "/iserver/contract/${conid}/info",
   "/iserver/marketdata/snapshot",
   "/iserver/marketdata/history",
+  "/tickle",
 ] as const;
 
 const forbiddenFragments = [
-  "/tickle",
-  "/iserver/accounts",
+  "/iserver/account/",
   "/iserver/account/orders",
   "/iserver/account/order",
   "/iserver/reply",
   "/iserver/questions",
   "/iserver/account/trades",
   "/portfolio/",
+  "/portfolio/accounts",
+  "/portfolio/positions",
+  "/iserver/trades",
+  "/iserver/orders",
   "/pa/transactions",
   "/fyi/notifications/more",
   "NODE_TLS_REJECT_UNAUTHORIZED",
@@ -54,6 +60,22 @@ describe("IBKR read-only endpoint boundary", () => {
     }
     expect(combined).not.toMatch(/method:\s*["'](?:PUT|PATCH|DELETE)["']/);
     expect(marketDataClient).toContain('method: "GET"');
+    expect(marketDataClient).toMatch(
+      /requestDiscardingResponse\(\s*"\/tickle",\s*"POST",\s*signal\s*\)/,
+    );
     expect(gatewayClient.match(/method:\s*"POST"/g)).toHaveLength(1);
+  });
+
+  it("keeps identifier-bearing session bodies discard-only and more tightly bounded", () => {
+    const discardMethod = marketDataClient.match(
+      /private requestDiscardingResponse[\s\S]*?\n  public bootstrap/,
+    )?.[0];
+    expect(discardMethod).toBeDefined();
+    expect(discardMethod).not.toContain("JSON.parse");
+    expect(discardMethod).not.toContain("chunks");
+    expect(marketDataClient).toContain("const MAX_DISCARDED_RESPONSE_BYTES = 65_536;");
+    expect(marketDataClient).toContain("const MAX_PARSED_RESPONSE_BYTES = 1_048_576;");
+    expect(marketDataClient).toContain("const REQUEST_TIMEOUT_MS = 10_000;");
+    expect(marketDataClient).toContain("const SESSION_KEEPALIVE_INTERVAL_MS = 60_000;");
   });
 });

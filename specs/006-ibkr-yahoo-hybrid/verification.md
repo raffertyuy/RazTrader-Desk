@@ -3,8 +3,47 @@
 **Date:** 2026-07-19
 **Branch:** `006-ibkr-yahoo-hybrid`
 **Upstream base:** `3c32028afb6460f4d52e1e4e19be5924b92c2533`
-**Result:** Local startup, deterministic behavior, Yahoo fallback, and desktop diagnostics verified;
-authenticated IBKR market data remains blocked by the QR-002/vendor-bootstrap conflict.
+**Result:** The earlier fail-closed baseline is retained below as historical evidence. The
+authenticated watchlist-market-data continuation is implemented and deterministic/browser
+verified; its final optional live observation is waiting for the operator to complete Gateway
+login/MFA after applying the loopback-only Gateway allowlist.
+
+## Authenticated watchlist-market-data continuation
+
+The product owner authorized IBKR only as a market-data source for assets already owned by
+RazTrader's local watchlist/canonical-asset model. No brokerage watchlist, holding, position,
+balance, transaction, cost basis, or ledger state is synchronized.
+
+Implemented continuation evidence:
+
+- exact `GET /iserver/accounts` and `POST /tickle` response bodies are capped at 65,536 bytes and
+  drained without parsing or retention;
+- authentication status projects only allowlisted booleans and uses locally authored messages;
+- contract bindings are persisted automatically only after one unique search candidate passes
+  exact contract-detail verification;
+- cached composition-root services are re-registered after development hot reload;
+- requested refresh IDs are intersected with current local watchlist membership;
+- a migrated-SQLite integration regression byte-compares watchlist order, ledger rows, projected
+  quantities, and accounting results before/after IBKR quote refresh; and
+- the local Gateway configuration now permits only `127.0.0.1`. Loopback returned the expected
+  Gateway response while the machine's LAN-interface API request was rejected.
+
+| Continuation gate                                   | Result                                                                                                                                              |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Final Spec Kit re-analysis                          | PASS: no remaining CRITICAL/HIGH finding; all six prior findings resolved                                                                           |
+| Focused IBKR/security/HMR/non-mutation tests        | PASS: 34/34                                                                                                                                         |
+| Post-diagnostics regression                         | PASS: 9/9 focused tests and strict TypeScript                                                                                                       |
+| Full deterministic `npm test`                       | PASS: 72 files passed, 2 intentional live files skipped; 366 tests passed, 2 skipped                                                                |
+| Full ESLint                                         | PASS after excluding the ignored vendor-owned `clientportal.gw` bundle                                                                              |
+| Changed-file Prettier and `git diff --check`        | PASS                                                                                                                                                |
+| Repository-wide Prettier                            | Unrelated local-only failure: untracked user-authored `CLAUDE.md`; preserved untouched                                                              |
+| Development runtime Chromium                        | PASS: 2/2                                                                                                                                           |
+| Production build and desktop Chromium               | PASS: build plus 15/15 journeys                                                                                                                     |
+| Live local application smoke                        | PASS: health, Watchlist, Portfolio, and IBKR diagnostics return HTTP 200; 14 local Watchlist items and 14 local Portfolio positions remain readable |
+| Optional authenticated AAPL/SGX/USD-SGD observation | PENDING operator Gateway login/MFA                                                                                                                  |
+
+The continuation did not change dependencies, the lockfile, migrations, or database schema, so the
+earlier successful database and high-severity dependency-audit evidence remains applicable.
 
 ## Environment
 

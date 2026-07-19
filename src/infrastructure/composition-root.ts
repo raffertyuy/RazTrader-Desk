@@ -48,6 +48,7 @@ import {
 import {
   setDefaultWatchlistRefreshService,
   setDefaultWatchlistService,
+  type WatchlistRefreshPort,
   WatchlistService,
 } from "@/application/services/watchlist-service";
 import { loadConfig, type RuntimeConfig } from "@/lib/config/env";
@@ -94,6 +95,7 @@ export interface CompositionRoot {
   readonly importRepository: ImportRepository;
   readonly backupRepository: BackupRepository;
   readonly watchlistService: WatchlistService;
+  readonly watchlistRefreshService: WatchlistRefreshPort;
   readonly portfolioService: PortfolioService;
   readonly convertedPortfolioService: ConvertedPortfolioService;
   readonly fxService: FxService;
@@ -256,13 +258,15 @@ function createCompositionRoot(): CompositionRoot {
   const ibkrDiagnosticsService = new IbkrDiagnosticsService({
     client: gatewayClient,
     marketDataMode: config.marketDataMode,
-    marketDataPrivacyBlocked: true,
   });
-
-  setDefaultWatchlistService(watchlistService);
-  setDefaultWatchlistRefreshService({
+  const watchlistRefreshService: WatchlistRefreshPort = {
     async refresh(visibleAssetIds) {
-      const requested = visibleAssetIds ?? watchlist.list().map((entry) => entry.assetId);
+      const membership = watchlist.list();
+      const memberIds = new Set(membership.map((entry) => entry.assetId));
+      const requested =
+        visibleAssetIds === null
+          ? membership.map((entry) => entry.assetId)
+          : visibleAssetIds.filter((assetId) => memberIds.has(assetId));
       const outcomes = await Promise.all(
         requested.map(async (assetId) => {
           await marketWorkspace.enrichAsset(assetId);
@@ -271,16 +275,7 @@ function createCompositionRoot(): CompositionRoot {
       );
       return { outcomes: outcomes.flat() };
     },
-  });
-  setDefaultPortfolioService(convertedPortfolioService);
-  setDefaultLedgerService(ledgerService);
-  setDefaultPreferencesService(preferencesService);
-  setDefaultPlanningService(planningService);
-  setDefaultImportPreviewService(importPreviewService);
-  setDefaultImportConfirmationService(importConfirmationService);
-  setDefaultBackupService(backupService);
-  setDefaultAiContextService(aiContextService);
-  setDefaultIbkrDiagnosticsService(ibkrDiagnosticsService);
+  };
   return {
     config,
     database,
@@ -299,6 +294,7 @@ function createCompositionRoot(): CompositionRoot {
     importRepository,
     backupRepository,
     watchlistService,
+    watchlistRefreshService,
     portfolioService,
     convertedPortfolioService,
     fxService,
@@ -313,6 +309,20 @@ function createCompositionRoot(): CompositionRoot {
   };
 }
 
+function registerDefaultServices(root: CompositionRoot): void {
+  setDefaultWatchlistService(root.watchlistService);
+  setDefaultWatchlistRefreshService(root.watchlistRefreshService);
+  setDefaultPortfolioService(root.convertedPortfolioService);
+  setDefaultLedgerService(root.ledgerService);
+  setDefaultPreferencesService(root.preferencesService);
+  setDefaultPlanningService(root.planningService);
+  setDefaultImportPreviewService(root.importPreviewService);
+  setDefaultImportConfirmationService(root.importConfirmationService);
+  setDefaultBackupService(root.backupService);
+  setDefaultAiContextService(root.aiContextService);
+  setDefaultIbkrDiagnosticsService(root.ibkrDiagnosticsService);
+}
+
 const rootSymbol = Symbol.for("raz-trader.composition-root");
 const globalComposition = globalThis as typeof globalThis & {
   [rootSymbol]?: CompositionRoot;
@@ -320,5 +330,7 @@ const globalComposition = globalThis as typeof globalThis & {
 
 export function getCompositionRoot(): CompositionRoot {
   globalComposition[rootSymbol] ??= createCompositionRoot();
-  return globalComposition[rootSymbol];
+  const root = globalComposition[rootSymbol];
+  registerDefaultServices(root);
+  return root;
 }

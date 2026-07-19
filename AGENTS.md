@@ -155,12 +155,19 @@ paper-account smokes are optional and separate.
 
 For Client Portal Gateway or another local broker process, require an exact
 loopback origin, scoped TLS handling, fixed read-only endpoint methods, bounded
-timeouts, redirects, pacing, and safe errors. Never request, store, log, return,
-back up, or export brokerage usernames, passwords, two-factor codes, cookies,
-session identifiers, raw account identifiers, tokens, raw response bodies, or
-private headers. Process-wide TLS weakening is prohibited. Broker reads remain
-disabled in unauthenticated LAN mode unless a future reviewed authenticated
-design explicitly permits them.
+timeouts, redirects, pacing, and safe errors. Never request brokerage usernames,
+passwords, two-factor codes, cookies, tokens, or private headers. The market-data
+adapter may call only the exact vendor-required account preflight and session
+keepalive operations defined by the active feature contract; their bounded
+identifier-bearing bodies must be drained without parsing. Authentication
+status may transiently parse only allowlisted boolean fields from its bounded
+body and must map them to locally authored status text. These bodies and all
+unknown fields must never be retained, stored, logged, returned, cached, backed
+up, exported, or otherwise used. All other raw account identifiers, session
+identifiers, account properties, and raw response bodies remain prohibited.
+Process-wide TLS weakening is prohibited. Broker reads remain disabled in
+unauthenticated LAN mode unless a future reviewed authenticated design
+explicitly permits them.
 
 ## Financial and data invariants
 

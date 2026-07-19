@@ -67,6 +67,15 @@ The first implementation does not add provider bindings to the portable backup c
 
 No credentials, cookies, session IDs, or account identifiers are part of this object.
 
+### `IbkrSessionOperationResult`
+
+- success or safe typed failure only
+- operation kind limited to market-data preflight or keepalive
+- no raw body, account ID, account property, session ID, user ID, hardware ID, or server metadata
+
+This is transient transport state and is never persisted. The identifier-bearing upstream bytes
+are bounded and discarded before this result is produced.
+
 ### `IbkrConnectionStatus`
 
 - state enum
@@ -95,10 +104,16 @@ No credentials, cookies, session IDs, or account identifiers are part of this ob
 
 ### Provider binding
 
-`AMBIGUOUS -> RESOLVED` after explicit unique confirmation.  
-`FAILED -> RESOLVED` after successful revalidation.  
+`AMBIGUOUS -> RESOLVED` only after a later refresh finds one automatically verifiable exact
+candidate.
+`FAILED -> RESOLVED` after successful revalidation.
 Any state may move to `DISABLED` by an explicit local setting.  
 No automatic transition may select among multiple supported contracts.
+
+Bindings may be created only for an existing canonical asset after one unique supported IBKR
+contract match is independently verified by exact contract details. This exact match is
+automatically persisted; this milestone exposes no ambiguous-candidate selection UI. Broker
+holdings and broker watchlists never create canonical assets or bindings.
 
 ### Gateway connection
 

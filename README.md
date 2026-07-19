@@ -6,10 +6,10 @@ buy/sell/snapshot audit trail, imports existing positions from CSV, and shows
 provider-sourced market context without requiring a cloud account or paid data service.
 
 The application is informational only. It includes optional local Interactive Brokers Client
-Portal Gateway diagnostics and a read-only market-data adapter, currently held fail-closed at a
-documented privacy boundary. It never places, previews, modifies, or cancels orders and does not
-provide financial advice. Yahoo Finance data remains unofficial, may be delayed or incomplete, and
-has no availability guarantee.
+Portal Gateway diagnostics and a read-only market-data adapter for existing local assets. IBKR
+never supplies portfolio membership or quantities. The application never places, previews,
+modifies, or cancels orders and does not provide financial advice. Yahoo Finance data remains
+unofficial, may be delayed or incomplete, and has no availability guarantee.
 
 ## What is included
 
@@ -182,19 +182,21 @@ positions are recomputed from ledger events; there is no editable `positions` ta
   SQLite. A failure may return the last successful value as cached/stale, but never silently
   substitutes fixtures.
 - `hybrid`: uses Yahoo for search and research, prefers IBKR for quotes, FX, and charts through
-  one year, and visibly falls back to Yahoo when IBKR is unavailable or not entitled.
+  one year for existing local assets, and visibly falls back to Yahoo when IBKR is unavailable or
+  not entitled.
 - `ibkr`: strict read-only IBKR market-data mode for existing assets; IBKR-owned capabilities do
   not silently fall back to Yahoo. Research sections unsupported by IBKR remain unavailable.
 - `offline`: makes no provider calls. Existing local user data remains available, and prior
   normalized cache entries may be used with honest stale/unavailable labels.
 - `fixture`: deterministic tests only, protected by the explicit guard described above.
 
-Authenticated IBKR quote, FX, and chart reads are currently held fail-closed. The Client Portal API
-requires an account bootstrap response before those requests, while the current feature privacy
-requirement forbids RazTrader from requesting or receiving a raw account identifier. Hybrid mode
-therefore uses an honestly labelled Yahoo fallback and strict `ibkr` mode reports the capability as
-unavailable until that requirement conflict is resolved. Gateway reachability and login diagnostics
-remain available. See [Interactive Brokers local setup](docs/ibkr-local-setup.md).
+Authenticated IBKR quote, FX, and chart reads use only the fixed local market-data operations in
+the feature contract. Vendor-required account-preflight and keepalive bodies are bounded and
+discarded without parsing; authentication diagnostics project only allowlisted booleans. IBKR
+never supplies local watchlist membership, portfolio quantities, balances, transactions, cost
+basis, or ledger events. Hybrid mode keeps an honestly labelled Yahoo fallback, and strict `ibkr`
+mode keeps unsupported data unavailable. See
+[Interactive Brokers local setup](docs/ibkr-local-setup.md).
 
 Missing market values remain unavailable; they are never changed to zero. Source time,
 retrieval time, session, and cache freshness have different meanings. Read

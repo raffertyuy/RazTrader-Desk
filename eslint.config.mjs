@@ -15,5 +15,6 @@ export default defineConfig([
     "playwright-report/**",
     "test-results/**",
     ".data/**",
+    "clientportal.gw/**",
   ]),
 ]);

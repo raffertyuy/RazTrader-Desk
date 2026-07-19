@@ -18,12 +18,14 @@ export interface IbkrHistoryRequest {
 }
 
 export interface IbkrMarketDataTransport {
-  bootstrap(signal: AbortSignal): Promise<unknown>;
+  bootstrap(signal: AbortSignal): Promise<void>;
+  keepAlive(signal: AbortSignal): Promise<void>;
   searchContracts(
     symbol: string,
     securityType: IbkrSecurityType,
     signal: AbortSignal,
   ): Promise<unknown>;
+  readContractInfo(conid: string, signal: AbortSignal): Promise<unknown>;
   readSnapshots(
     conids: readonly string[],
     fields: readonly string[],
@@ -42,21 +44,21 @@ export class IbkrHttpError extends Error {
   }
 }
 
-export class IbkrMarketDataPrivacyError extends Error {
-  public constructor() {
-    super(
-      "IBKR market data is unavailable until its required session bootstrap has a reviewed privacy-compatible contract.",
-    );
-    this.name = "IbkrMarketDataPrivacyError";
-  }
-}
-
-const MAX_RESPONSE_BYTES = 1_048_576;
+const MAX_PARSED_RESPONSE_BYTES = 1_048_576;
+const MAX_DISCARDED_RESPONSE_BYTES = 65_536;
+const REQUEST_TIMEOUT_MS = 10_000;
+const SESSION_KEEPALIVE_INTERVAL_MS = 60_000;
 const SYMBOL_PATTERN = /^[A-Z0-9 .&/-]{1,32}$/;
 const CONID_PATTERN = /^\d{1,20}$/;
 const FIELD_PATTERN = /^\d{1,5}$/;
 const PERIOD_PATTERN = /^\d{1,3}[dwmy]$/;
 const BAR_VALUES = new Set(["1min", "2min", "5min", "15min", "30min", "1h", "1d", "1w", "1m"]);
+const REVIEWED_JSON_GET_PATHS = new Set([
+  "/iserver/secdef/search",
+  "/iserver/marketdata/snapshot",
+  "/iserver/marketdata/history",
+]);
+const CONTRACT_INFO_PATH_PATTERN = /^\/iserver\/contract\/\d{1,20}\/info$/;
 
 function parseRetryAfter(value: string | string[] | undefined): number | null {
   const text = Array.isArray(value) ? value[0] : value;
@@ -76,14 +78,42 @@ function normalizePeriod(value: string): string {
 class NodeIbkrMarketDataTransport implements IbkrMarketDataTransport {
   public constructor(private readonly config: IbkrRuntimeConfig) {}
 
-  private request(path: string, query: URLSearchParams, signal: AbortSignal): Promise<unknown> {
+  private url(
+    path: string,
+    method: "GET" | "POST",
+    responsePolicy: "PARSED_JSON" | "DISCARDED",
+    query: URLSearchParams = new URLSearchParams(),
+  ): URL {
+    const reviewed =
+      (responsePolicy === "PARSED_JSON" &&
+        method === "GET" &&
+        (REVIEWED_JSON_GET_PATHS.has(path) || CONTRACT_INFO_PATH_PATTERN.test(path))) ||
+      (responsePolicy === "DISCARDED" &&
+        ((method === "GET" && path === "/iserver/accounts") ||
+          (method === "POST" && path === "/tickle")));
+    if (!reviewed) {
+      throw new TypeError("The IBKR endpoint is outside the reviewed market-data boundary.");
+    }
     const url = new URL(`${this.config.baseUrl}${path}`);
     url.search = query.toString();
     if (url.origin !== this.config.origin || !url.pathname.startsWith("/v1/api/")) {
       throw new TypeError("The IBKR request escaped the configured gateway origin.");
     }
+    return url;
+  }
+
+  private requestJson(path: string, query: URLSearchParams, signal: AbortSignal): Promise<unknown> {
+    const url = this.url(path, "GET", "PARSED_JSON", query);
 
     return new Promise((resolve, reject) => {
+      let settled = false;
+      let timeout: NodeJS.Timeout | null = null;
+      const fail = (reason: unknown): void => {
+        if (settled) return;
+        settled = true;
+        if (timeout !== null) clearTimeout(timeout);
+        reject(reason);
+      };
       const request = httpsRequest(
         url,
         {
@@ -95,8 +125,9 @@ class NodeIbkrMarketDataTransport implements IbkrMarketDataTransport {
         (response) => {
           const status = response.statusCode ?? 502;
           if (status >= 300 && status < 400) {
-            response.resume();
-            reject(new Error("IBKR_REDIRECT_REJECTED"));
+            response.destroy();
+            request.destroy();
+            fail(new Error("IBKR_REDIRECT_REJECTED"));
             return;
           }
           const chunks: Buffer[] = [];
@@ -104,34 +135,118 @@ class NodeIbkrMarketDataTransport implements IbkrMarketDataTransport {
           response.on("data", (chunk: Buffer | string) => {
             const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
             bytes += buffer.length;
-            if (bytes > MAX_RESPONSE_BYTES) {
-              request.destroy(new Error("IBKR_RESPONSE_TOO_LARGE"));
+            if (bytes > MAX_PARSED_RESPONSE_BYTES) {
+              const error = new Error("IBKR_RESPONSE_TOO_LARGE");
+              response.destroy();
+              request.destroy(error);
+              fail(error);
               return;
             }
             chunks.push(buffer);
           });
           response.on("end", () => {
+            if (settled) return;
             if (status < 200 || status >= 300) {
-              reject(new IbkrHttpError(status, parseRetryAfter(response.headers["retry-after"])));
+              fail(new IbkrHttpError(status, parseRetryAfter(response.headers["retry-after"])));
               return;
             }
             try {
               const text = Buffer.concat(chunks).toString("utf8");
-              resolve(text.length === 0 ? {} : JSON.parse(text));
+              const parsed = text.length === 0 ? {} : JSON.parse(text);
+              settled = true;
+              if (timeout !== null) clearTimeout(timeout);
+              resolve(parsed);
             } catch {
-              reject(new Error("IBKR_RESPONSE_INVALID"));
+              fail(new Error("IBKR_RESPONSE_INVALID"));
             }
           });
+          response.on("aborted", () => fail(new Error("IBKR_RESPONSE_ABORTED")));
+          response.on("error", fail);
         },
       );
-      request.on("error", reject);
+      request.on("error", fail);
+      timeout = setTimeout(() => {
+        const error = new Error("IBKR_REQUEST_TIMEOUT");
+        request.destroy(error);
+        fail(error);
+      }, REQUEST_TIMEOUT_MS);
+      timeout.unref();
       request.end();
     });
   }
 
-  public bootstrap(signal: AbortSignal): Promise<unknown> {
-    void signal;
-    return Promise.reject(new IbkrMarketDataPrivacyError());
+  private requestDiscardingResponse(
+    path: "/iserver/accounts" | "/tickle",
+    method: "GET" | "POST",
+    signal: AbortSignal,
+  ): Promise<void> {
+    const url = this.url(path, method, "DISCARDED");
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let timeout: NodeJS.Timeout | null = null;
+      const fail = (reason: unknown): void => {
+        if (settled) return;
+        settled = true;
+        if (timeout !== null) clearTimeout(timeout);
+        reject(reason);
+      };
+      const request = httpsRequest(
+        url,
+        {
+          method,
+          headers: { accept: "application/json" },
+          rejectUnauthorized: this.config.tlsMode === "strict",
+          signal,
+        },
+        (response) => {
+          const status = response.statusCode ?? 502;
+          if (status >= 300 && status < 400) {
+            response.destroy();
+            request.destroy();
+            fail(new Error("IBKR_REDIRECT_REJECTED"));
+            return;
+          }
+          let bytes = 0;
+          response.on("data", (chunk: Buffer | string) => {
+            bytes += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunk);
+            if (bytes > MAX_DISCARDED_RESPONSE_BYTES) {
+              const error = new Error("IBKR_RESPONSE_TOO_LARGE");
+              response.destroy();
+              request.destroy(error);
+              fail(error);
+            }
+          });
+          response.on("end", () => {
+            if (settled) return;
+            if (status < 200 || status >= 300) {
+              fail(new IbkrHttpError(status, parseRetryAfter(response.headers["retry-after"])));
+              return;
+            }
+            settled = true;
+            if (timeout !== null) clearTimeout(timeout);
+            resolve();
+          });
+          response.on("aborted", () => fail(new Error("IBKR_RESPONSE_ABORTED")));
+          response.on("error", fail);
+        },
+      );
+      request.on("error", fail);
+      timeout = setTimeout(() => {
+        const error = new Error("IBKR_REQUEST_TIMEOUT");
+        request.destroy(error);
+        fail(error);
+      }, REQUEST_TIMEOUT_MS);
+      timeout.unref();
+      request.end();
+    });
+  }
+
+  public bootstrap(signal: AbortSignal): Promise<void> {
+    return this.requestDiscardingResponse("/iserver/accounts", "GET", signal);
+  }
+
+  public keepAlive(signal: AbortSignal): Promise<void> {
+    return this.requestDiscardingResponse("/tickle", "POST", signal);
   }
 
   public searchContracts(
@@ -139,11 +254,15 @@ class NodeIbkrMarketDataTransport implements IbkrMarketDataTransport {
     securityType: IbkrSecurityType,
     signal: AbortSignal,
   ): Promise<unknown> {
-    return this.request(
+    return this.requestJson(
       "/iserver/secdef/search",
       new URLSearchParams({ symbol, secType: securityType }),
       signal,
     );
+  }
+
+  public readContractInfo(conid: string, signal: AbortSignal): Promise<unknown> {
+    return this.requestJson(`/iserver/contract/${conid}/info`, new URLSearchParams(), signal);
   }
 
   public readSnapshots(
@@ -151,7 +270,7 @@ class NodeIbkrMarketDataTransport implements IbkrMarketDataTransport {
     fields: readonly string[],
     signal: AbortSignal,
   ): Promise<unknown> {
-    return this.request(
+    return this.requestJson(
       "/iserver/marketdata/snapshot",
       new URLSearchParams({ conids: conids.join(","), fields: fields.join(",") }),
       signal,
@@ -159,7 +278,7 @@ class NodeIbkrMarketDataTransport implements IbkrMarketDataTransport {
   }
 
   public readHistory(request: IbkrHistoryRequest, signal: AbortSignal): Promise<unknown> {
-    return this.request(
+    return this.requestJson(
       "/iserver/marketdata/history",
       new URLSearchParams({
         conid: request.conid,
@@ -177,8 +296,10 @@ export class IbkrMarketDataClient {
   private readonly sleep: (milliseconds: number) => Promise<void>;
   private readonly enabled: boolean;
   private readonly governor: IbkrRequestGate;
-  private bootstrapValidUntil = 0;
+  private bootstrapComplete = false;
   private bootstrapPromise: Promise<void> | null = null;
+  private keepAlivePromise: Promise<void> | null = null;
+  private lastSessionKeepAliveAt = 0;
   private activeHistoryRequests = 0;
   private readonly historyWaiters: Array<{
     readonly signal: AbortSignal;
@@ -214,15 +335,20 @@ export class IbkrMarketDataClient {
   }
 
   private async ensureBootstrap(signal: AbortSignal): Promise<void> {
-    const now = this.nowMs();
-    if (now < this.bootstrapValidUntil) return;
+    if (this.bootstrapComplete) return;
 
     if (this.bootstrapPromise === null) {
-      const bootstrapPromise = this.governor.acquire(signal).then(async () => {
-        await this.transport.bootstrap(signal);
-        const completedAt = this.nowMs();
-        this.bootstrapValidUntil = completedAt + 60_000;
-      });
+      const bootstrapPromise = this.governor
+        .acquire(signal)
+        .then(() => this.transport.bootstrap(signal))
+        .then(() => {
+          this.bootstrapComplete = true;
+          this.lastSessionKeepAliveAt = this.nowMs();
+        })
+        .catch((error: unknown) => {
+          this.invalidateSession(error);
+          throw error;
+        });
       this.bootstrapPromise = bootstrapPromise;
     }
 
@@ -233,6 +359,50 @@ export class IbkrMarketDataClient {
       if (this.bootstrapPromise === bootstrapPromise) {
         this.bootstrapPromise = null;
       }
+    }
+  }
+
+  private invalidateSession(error: unknown): void {
+    if (error instanceof IbkrHttpError && error.status === 401) {
+      this.bootstrapComplete = false;
+      this.lastSessionKeepAliveAt = 0;
+    }
+  }
+
+  private async ensureSession(signal: AbortSignal): Promise<void> {
+    await this.ensureBootstrap(signal);
+    if (this.nowMs() - this.lastSessionKeepAliveAt < SESSION_KEEPALIVE_INTERVAL_MS) return;
+
+    if (this.keepAlivePromise === null) {
+      const keepAlivePromise = this.governor
+        .acquire(signal)
+        .then(() => this.transport.keepAlive(signal))
+        .then(() => {
+          this.lastSessionKeepAliveAt = this.nowMs();
+        })
+        .catch((error: unknown) => {
+          this.invalidateSession(error);
+          throw error;
+        });
+      this.keepAlivePromise = keepAlivePromise;
+    }
+
+    const keepAlivePromise = this.keepAlivePromise;
+    try {
+      await keepAlivePromise;
+    } finally {
+      if (this.keepAlivePromise === keepAlivePromise) {
+        this.keepAlivePromise = null;
+      }
+    }
+  }
+
+  private async sessionRequest<T>(request: () => Promise<T>): Promise<T> {
+    try {
+      return await request();
+    } catch (error) {
+      this.invalidateSession(error);
+      throw error;
     }
   }
 
@@ -306,8 +476,21 @@ export class IbkrMarketDataClient {
     ) {
       throw new TypeError("The IBKR contract search symbol is invalid.");
     }
+    await this.ensureSession(signal);
     await this.governor.acquire(signal);
-    return this.transport.searchContracts(normalized, securityType, signal);
+    return this.sessionRequest(() =>
+      this.transport.searchContracts(normalized, securityType, signal),
+    );
+  }
+
+  public async getContractInfo(conid: string, signal: AbortSignal): Promise<unknown> {
+    this.assertEnabled();
+    if (!CONID_PATTERN.test(conid)) {
+      throw new TypeError("The IBKR contract-info conid is invalid.");
+    }
+    await this.ensureSession(signal);
+    await this.governor.acquire(signal);
+    return this.sessionRequest(() => this.transport.readContractInfo(conid, signal));
   }
 
   public async getSnapshots(
@@ -330,12 +513,12 @@ export class IbkrMarketDataClient {
     ) {
       throw new TypeError("The IBKR snapshot field list is invalid.");
     }
-    await this.ensureBootstrap(signal);
+    await this.ensureSession(signal);
     await this.governor.acquire(signal);
-    await this.transport.readSnapshots(conids, fields, signal);
+    await this.sessionRequest(() => this.transport.readSnapshots(conids, fields, signal));
     await this.sleep(500);
     await this.governor.acquire(signal);
-    return this.transport.readSnapshots(conids, fields, signal);
+    return this.sessionRequest(() => this.transport.readSnapshots(conids, fields, signal));
   }
 
   public async getHistory(request: IbkrHistoryRequest, signal: AbortSignal): Promise<unknown> {
@@ -347,11 +530,11 @@ export class IbkrMarketDataClient {
     if (!BAR_VALUES.has(normalized.bar)) {
       throw new TypeError("The IBKR historical bar size is unsupported.");
     }
-    await this.ensureBootstrap(signal);
+    await this.ensureSession(signal);
     const release = await this.acquireHistorySlot(signal);
     try {
       await this.governor.acquire(signal);
-      return await this.transport.readHistory(normalized, signal);
+      return await this.sessionRequest(() => this.transport.readHistory(normalized, signal));
     } finally {
       release();
     }

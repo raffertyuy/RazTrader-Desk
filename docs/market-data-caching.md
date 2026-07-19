@@ -134,9 +134,9 @@ SQLite payload can be returned as stale according to the same service path. A mi
 unavailable. User-entered assets, ledger, notes, targets, and preferences remain independent of
 the market cache.
 
-Hybrid mode also remains available when IBKR is unreachable or privacy-blocked. Eligible requests
-use the separate Yahoo cache path with explicit fallback metadata. Strict `ibkr` mode does not
-silently cross into Yahoo.
+Hybrid mode also remains available when IBKR is unreachable, logged out, unsupported, or not
+entitled. Eligible requests use the separate Yahoo cache path with explicit fallback metadata.
+Strict `ibkr` mode does not silently cross into Yahoo.
 
 When Yahoo/the internet is down but the local Next server is reachable, SQLite-backed user data
 and eligible persisted market fallback remain available. Every visible retained value must keep

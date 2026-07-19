@@ -9,10 +9,16 @@ if (typeof window !== "undefined") {
   throw new Error("The IBKR gateway client is server-only.");
 }
 
+export interface IbkrGatewayAuthenticationState {
+  readonly authenticated: boolean;
+  readonly connected: boolean | null;
+  readonly competing: boolean;
+}
+
 export interface IbkrGatewayResponse {
   readonly status: number;
   readonly retryAfter: string | null;
-  readonly body: unknown;
+  readonly body: IbkrGatewayAuthenticationState;
 }
 
 export interface IbkrGatewayTransport {
@@ -20,6 +26,7 @@ export interface IbkrGatewayTransport {
 }
 
 const MAX_RESPONSE_BYTES = 64 * 1_024;
+const DIAGNOSTICS_TIMEOUT_MS = 5_000;
 
 function boundedJson(text: string): unknown {
   if (Buffer.byteLength(text, "utf8") > MAX_RESPONSE_BYTES) {
@@ -40,21 +47,13 @@ function safeRecord(value: unknown): Readonly<Record<string, unknown>> {
     : {};
 }
 
-function safeBoolean(record: Readonly<Record<string, unknown>>, key: string): boolean {
-  return record[key] === true;
-}
-
-function safeMessage(record: Readonly<Record<string, unknown>>): string {
-  const raw = typeof record.message === "string" ? record.message : "";
-  const normalized = raw
-    .replace(/[\r\n\t]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return normalized.slice(0, 200);
-}
-
-function maintenanceMessage(message: string): boolean {
-  return /maintenance|reset|temporarily unavailable|server unavailable/i.test(message);
+export function projectAuthenticationStatus(value: unknown): IbkrGatewayAuthenticationState {
+  const source = safeRecord(value);
+  return {
+    authenticated: source.authenticated === true,
+    connected: typeof source.connected === "boolean" ? source.connected : null,
+    competing: source.competing === true,
+  };
 }
 
 class NodeIbkrGatewayTransport implements IbkrGatewayTransport {
@@ -76,15 +75,18 @@ class NodeIbkrGatewayTransport implements IbkrGatewayTransport {
           signal,
         },
         (response) => {
+          const status = response.statusCode ?? 502;
           if (
             response.statusCode !== undefined &&
             response.statusCode >= 300 &&
             response.statusCode < 400
           ) {
-            response.resume();
+            response.destroy();
+            request.destroy();
             reject(new Error("IBKR_REDIRECT_REJECTED"));
             return;
           }
+          const parseBody = status >= 200 && status < 300;
           const chunks: Buffer[] = [];
           let bytes = 0;
           response.on("data", (chunk: Buffer | string) => {
@@ -94,17 +96,19 @@ class NodeIbkrGatewayTransport implements IbkrGatewayTransport {
               request.destroy(new Error("IBKR_RESPONSE_TOO_LARGE"));
               return;
             }
-            chunks.push(buffer);
+            if (parseBody) chunks.push(buffer);
           });
           response.on("end", () => {
             try {
               resolve({
-                status: response.statusCode ?? 502,
+                status,
                 retryAfter:
                   typeof response.headers["retry-after"] === "string"
                     ? response.headers["retry-after"]
                     : null,
-                body: boundedJson(Buffer.concat(chunks).toString("utf8")),
+                body: parseBody
+                  ? projectAuthenticationStatus(boundedJson(Buffer.concat(chunks).toString("utf8")))
+                  : projectAuthenticationStatus({}),
               });
             } catch (error) {
               reject(error);
@@ -139,6 +143,7 @@ export class IbkrGatewayClient implements IbkrGatewayPort {
   private readonly transport: IbkrGatewayTransport;
   private readonly now: () => Date;
   private readonly governor: IbkrRequestGate;
+  private readonly timeoutMs: number;
 
   public constructor(
     private readonly config: IbkrRuntimeConfig,
@@ -146,16 +151,25 @@ export class IbkrGatewayClient implements IbkrGatewayPort {
       readonly transport?: IbkrGatewayTransport;
       readonly now?: () => Date;
       readonly governor?: IbkrRequestGate;
+      readonly timeoutMs?: number;
     } = {},
   ) {
     this.transport = options.transport ?? new NodeIbkrGatewayTransport(config);
     this.now = options.now ?? (() => new Date());
     this.governor = options.governor ?? new IbkrRequestGovernor();
+    this.timeoutMs = options.timeoutMs ?? DIAGNOSTICS_TIMEOUT_MS;
+    if (
+      !Number.isSafeInteger(this.timeoutMs) ||
+      this.timeoutMs < 1 ||
+      this.timeoutMs > DIAGNOSTICS_TIMEOUT_MS
+    ) {
+      throw new RangeError(
+        "The IBKR diagnostics timeout must be between 1 and 5,000 milliseconds.",
+      );
+    }
   }
 
-  public async getConnectionStatus(
-    signal: AbortSignal = AbortSignal.timeout(5_000),
-  ): Promise<IbkrConnectionStatus> {
+  public async getConnectionStatus(signal?: AbortSignal): Promise<IbkrConnectionStatus> {
     const now = this.now();
     if (!this.config.enabled) {
       return publicStatus(
@@ -171,8 +185,11 @@ export class IbkrGatewayClient implements IbkrGatewayPort {
     }
 
     try {
-      await this.governor.acquire(signal);
-      const response = await this.transport.readAuthenticationStatus(signal);
+      const timeoutSignal = AbortSignal.timeout(this.timeoutMs);
+      const boundedSignal =
+        signal === undefined ? timeoutSignal : AbortSignal.any([signal, timeoutSignal]);
+      await this.governor.acquire(boundedSignal);
+      const response = await this.transport.readAuthenticationStatus(boundedSignal);
       if (response.status === 429) {
         return publicStatus(
           this.config,
@@ -181,6 +198,18 @@ export class IbkrGatewayClient implements IbkrGatewayPort {
             authenticated: false,
             retryAfterSeconds: retryAfterSeconds(response.retryAfter),
             safeMessage: "The IBKR gateway is rate limited. Try again after the indicated delay.",
+          },
+          now,
+        );
+      }
+      if (response.status === 401 || response.status === 403) {
+        return publicStatus(
+          this.config,
+          {
+            state: "LOGIN_REQUIRED",
+            authenticated: false,
+            retryAfterSeconds: null,
+            safeMessage: "Open the local IBKR gateway login page and authenticate.",
           },
           now,
         );
@@ -210,9 +239,7 @@ export class IbkrGatewayClient implements IbkrGatewayPort {
         );
       }
 
-      const record = safeRecord(response.body);
-      const message = safeMessage(record);
-      if (safeBoolean(record, "competing")) {
+      if (response.body.competing) {
         return publicStatus(
           this.config,
           {
@@ -224,20 +251,8 @@ export class IbkrGatewayClient implements IbkrGatewayPort {
           now,
         );
       }
-      if (maintenanceMessage(message)) {
-        return publicStatus(
-          this.config,
-          {
-            state: "MAINTENANCE",
-            authenticated: false,
-            retryAfterSeconds: null,
-            safeMessage: "The IBKR gateway is temporarily unavailable or resetting.",
-          },
-          now,
-        );
-      }
-      const authenticated = safeBoolean(record, "authenticated");
-      const connected = record.connected === undefined || safeBoolean(record, "connected");
+      const authenticated = response.body.authenticated;
+      const connected = response.body.connected ?? true;
       if (authenticated && connected) {
         return publicStatus(
           this.config,

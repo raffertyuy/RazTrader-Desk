@@ -25,6 +25,36 @@ Provider source, timestamp, freshness, and fallback reason remain explicit.
 
 The first milestone does not read positions, balances, executions, trades, Flex reports, orders, or account mutation endpoints. It contains no order placement, preview, reply, cancellation, or automated trading code.
 
+The local RazTrader watchlist and ledger remain authoritative. IBKR enriches market data for
+existing canonical assets only; it does not import an IBKR watchlist or derive portfolio
+membership from brokerage holdings.
+
+### Identifier-bearing session plumbing is quarantined at the transport edge
+
+Current IBKR Client Portal documentation requires `GET /iserver/accounts` before market-data
+snapshots and recommends `POST /tickle` approximately every minute while the brokerage session is
+active. Both responses contain identifiers that are unnecessary for RazTrader's market-data use.
+
+The product owner authorized these two exact operations only. Their responses are bounded and
+drained without JSON parsing or retention. Only operation success or a safe typed failure crosses
+the transport boundary. Account IDs, account properties, session IDs, user IDs, MAC/hardware
+values, server details, and raw bodies never enter application services, caches, SQLite, logs,
+diagnostics, backups, exports, browser responses, or AI context.
+
+The existing `POST /iserver/auth/status` diagnostic response may also contain identifiers. Its
+transport parses only a bounded body, immediately projects the allowlisted `authenticated`,
+`connected`, and `competing` booleans, discards arbitrary upstream messages and unknown fields,
+and exposes only locally authored operational status text.
+
+Alternatives considered:
+
+- Keeping the previous fail-closed adapter would preserve the stricter wording but could never
+  deliver authenticated Client Portal market data.
+- Parsing and redacting the response would unnecessarily materialize sensitive identifiers and
+  create more paths for accidental propagation.
+- Replacing Client Portal Gateway with TWS/IB Gateway would require a separate supported-language
+  bridge and is outside this milestone.
+
 ### Gateway security model
 
 The IBKR client will:
@@ -38,7 +68,10 @@ The IBKR client will:
 
 ### Authentication and lifecycle
 
-There is no static API key for Client Portal Gateway. The app observes gateway reachability and `/iserver/auth/status`, uses `/tickle` only on a bounded server-side cadence, and treats login resets or competing sessions as normal operational states.
+There is no static API key for Client Portal Gateway. The app observes gateway reachability and
+`/iserver/auth/status`, performs the discard-only account preflight before protected market-data
+reads, uses discard-only `/tickle` only on a bounded server-side cadence while market data is
+actively requested, and treats login resets or competing sessions as normal operational states.
 
 ### Market-data details
 
@@ -50,6 +83,16 @@ Historical requests will remain within documented pacing and point limits. The f
 
 A canonical RazTrader asset may have multiple external bindings. Existing Yahoo identity remains intact; an IBKR binding stores a contract ID (`conid`) and provider-specific exchange/currency metadata. Contract resolution must be unique and must not guess among ambiguous exchanges or currencies.
 
+Search candidates are discovery input rather than persisted proof. Before a binding is written,
+the transport reads only the selected numeric conid through
+`GET /iserver/contract/{conid}/info`; the provider verifies the returned conid, ticker, security
+type, currency, and bounded listing exchange against the canonical asset. Missing, mismatched, or
+overlong identity fields leave the binding unresolved and hybrid mode may use Yahoo.
+
+When and only when one unique candidate passes all detail checks, the server automatically creates
+the provider binding for the existing canonical asset. This milestone has no ambiguous-contract
+selection UI; ambiguous results remain unbound.
+
 ## Primary sources reviewed
 
 - IBKR Client Portal Web API v1 documentation
@@ -58,6 +101,9 @@ A canonical RazTrader asset may have multiple external bindings. Existing Yahoo 
 - IBKR TWS API documentation
 - Existing RazTrader architecture, security, caching, provider contract, and data-source documentation
 
-## Unresolved implementation detail
+## Resolved implementation detail
 
 Client Portal Gateway commonly uses a local self-signed certificate. The plan permits either a user-supplied trusted certificate/fingerprint or an explicit loopback-only self-signed mode implemented with a dedicated client. The implementation phase must choose the smallest option that can be tested deterministically without disabling TLS validation process-wide.
+
+The existing dedicated Node HTTPS clients implement the scoped `local-self-signed` mode and retain
+strict verification for every other provider. No dependency or process-wide TLS setting is needed.

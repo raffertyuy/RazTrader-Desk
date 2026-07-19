@@ -314,14 +314,15 @@ loopback origin. The adapter exports typed read-only operations rather than an a
 passthrough, rejects redirects, bounds responses and timeouts, and scopes local self-signed TLS
 handling to the IBKR client. It never uses process-wide TLS weakening.
 
-RazTrader never asks for or stores the IBKR username, password, two-factor code, cookies, session
-identifier, raw account identifier, or raw upstream response body. QR-002 currently also prohibits
-receiving a raw account identifier transiently. Because Client Portal market-data snapshots require
-an `/iserver/accounts` bootstrap that returns those identifiers, the production endpoint allowlist
-excludes `/iserver/accounts` and `/tickle` and the adapter fails closed before snapshot/history
-reads. Hybrid mode exposes a safe reason and may use Yahoo; strict `ibkr` remains unavailable.
+RazTrader never asks for or receives the IBKR username, password, two-factor code, or browser
+cookies. The fixed account-preflight and keepalive bodies are limited to 64 KiB and drained without
+parsing; authentication status immediately projects only allowlisted booleans. No session
+identifier, raw account identifier, account property, unknown status field, arbitrary upstream
+message, or raw response body is stored, logged, returned, cached, backed up, exported, or used by
+application services.
 
 The application implements no order placement, preview, reply, modification, cancellation, or
-automated-trading endpoint. IBKR reads remain disabled in unauthenticated LAN mode. Normal tests use
-deterministic fixtures; live paper-account validation remains blocked until the privacy/vendor
-contract is reconciled.
+automated-trading endpoint and does not read brokerage positions, balances, activity, or watchlist
+membership. The local watchlist and ledger remain authoritative. IBKR reads remain disabled in
+unauthenticated LAN mode. Normal tests use deterministic fixtures; an authenticated live
+market-data observation is optional and bounded.

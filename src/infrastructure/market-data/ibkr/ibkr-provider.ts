@@ -31,7 +31,6 @@ import type {
 
 import {
   IbkrHttpError,
-  IbkrMarketDataPrivacyError,
   type IbkrMarketDataClient,
   type IbkrSecurityType,
 } from "./ibkr-market-data-client";
@@ -74,6 +73,7 @@ const capabilities: ProviderCapabilities = Object.freeze({
 const SNAPSHOT_FIELDS = ["31", "70", "71", "7295", "7296", "7741", "7762", "6509"] as const;
 const CONID_PATTERN = /^\d{1,20}$/;
 const CURRENCY_PATTERN = /^[A-Z]{3}$/;
+const EXCHANGE_PATTERN = /^[A-Z0-9._-]{1,32}$/;
 const FX_SYMBOL_PATTERN = /^([A-Z]{3})([A-Z]{3})=X$/;
 
 interface ResolvedContract {
@@ -86,6 +86,12 @@ interface ResolvedContract {
   readonly exchangeTimezone: string;
   readonly assetType: AssetType;
   readonly displaySymbol: string;
+}
+
+interface ContractSearchCandidate {
+  readonly conid: string;
+  readonly name: string;
+  readonly companyHeader: string | null;
 }
 
 function record(value: unknown): Readonly<Record<string, unknown>> | null {
@@ -176,13 +182,6 @@ function classifyFailure(error: unknown, context: ProviderRequestContext): Provi
   if (error instanceof MarketDataProviderError) return error.failure;
   if (context.signal.aborted) {
     return failure("CANCELLED", context, "The IBKR market-data request was cancelled.");
-  }
-  if (error instanceof IbkrMarketDataPrivacyError) {
-    return failure(
-      "PRIVACY_BLOCKED",
-      context,
-      "IBKR market data is disabled pending a privacy-compatible session bootstrap.",
-    );
   }
   if (error instanceof IbkrHttpError) {
     if (error.status === 401) {
@@ -276,14 +275,14 @@ function sectionDetails(
     : [];
 }
 
-function normalizeContractCandidates(
+function normalizeContractSearchCandidates(
   raw: unknown,
   identity: ReturnType<typeof requestIdentity>,
-): readonly ResolvedContract[] {
+): readonly ContractSearchCandidate[] {
   if (!Array.isArray(raw)) {
     throw new TypeError("The IBKR contract search response is invalid.");
   }
-  const result = new Map<string, ResolvedContract>();
+  const result = new Map<string, ContractSearchCandidate>();
   for (const value of raw.slice(0, 100)) {
     const item = record(value);
     if (item === null) continue;
@@ -299,52 +298,107 @@ function normalizeContractCandidates(
     if (!securityTypes.has(identity.securityType)) continue;
     if (normalizedTicker(symbol) !== normalizedTicker(identity.searchSymbol)) continue;
 
-    const exchangeText = [
-      text(item.exchange),
-      text(item.description),
-      ...sections.map((entry) => text(entry.exchange)),
-    ]
-      .filter((entry): entry is string => entry !== null)
-      .join(";")
-      .toUpperCase();
-    const candidateCurrency =
-      currency(item.currency) ??
-      (identity.securityType === "CASH" && exchangeText.includes(identity.desiredCurrency)
-        ? identity.desiredCurrency
-        : identity.desiredCurrency);
-    if (candidateCurrency !== identity.desiredCurrency) continue;
-    if (identity.desiredExchange !== null && !exchangeText.includes(identity.desiredExchange))
-      continue;
-
+    const companyHeader = text(item.companyHeader);
     const name =
       text(item.companyName) ??
-      text(item.companyHeader)?.replace(/\s+-\s+.*$/, "") ??
+      companyHeader?.replace(/\s+-\s+.*$/, "") ??
       (identity.securityType === "CASH"
         ? `${identity.searchSymbol}/${identity.desiredCurrency}`
         : identity.searchSymbol);
-    const etf = /\bETF\b/i.test(`${name} ${text(item.companyHeader) ?? ""}`);
     result.set(id, {
       conid: id,
-      symbol,
       name,
-      securityType: identity.securityType,
-      currency: candidateCurrency,
-      exchange: exchangeText.length > 0 ? exchangeText.slice(0, 128) : identity.desiredExchange,
-      exchangeTimezone: identity.exchangeTimezone,
-      assetType:
-        identity.securityType === "CASH"
-          ? "FOREX"
-          : identity.assetType === "SG_STOCK"
-            ? etf
-              ? "SG_ETF"
-              : "SG_STOCK"
-            : etf
-              ? "US_ETF"
-              : "US_STOCK",
-      displaySymbol: identity.displaySymbol,
+      companyHeader,
     });
   }
   return [...result.values()];
+}
+
+function exchangeCode(value: unknown): string | null {
+  const candidate = text(value)?.toUpperCase() ?? null;
+  return candidate !== null && EXCHANGE_PATTERN.test(candidate) ? candidate : null;
+}
+
+function validExchangeCodes(value: unknown): Set<string> {
+  const raw = text(value);
+  if (raw === null || raw.length > 1_024) return new Set();
+  return new Set(
+    raw
+      .split(",")
+      .map((entry) => exchangeCode(entry))
+      .filter((entry): entry is string => entry !== null)
+      .slice(0, 100),
+  );
+}
+
+function normalizeVerifiedContract(
+  raw: unknown,
+  candidate: ContractSearchCandidate,
+  identity: ReturnType<typeof requestIdentity>,
+): ResolvedContract | null {
+  const item = record(raw);
+  if (item === null) {
+    throw new TypeError("The IBKR contract-info response is invalid.");
+  }
+  const detailConid = conid(item.conid ?? item.con_id);
+  const ticker = text(item.ticker ?? item.symbol ?? item.localSymbol ?? item.local_symbol);
+  const securityType = text(item.secType ?? item.instrumentType ?? item.instrument_type);
+  const detailCurrency = currency(item.currency);
+  if (
+    detailConid !== candidate.conid ||
+    ticker === null ||
+    normalizedTicker(ticker) !== normalizedTicker(identity.searchSymbol) ||
+    securityType?.toUpperCase() !== identity.securityType ||
+    detailCurrency !== identity.desiredCurrency
+  ) {
+    return null;
+  }
+
+  const rawListingExchange = text(item.listingExchange ?? item.listing_exchange);
+  const rawRoutedExchange = text(item.exchange);
+  const listingExchange = exchangeCode(rawListingExchange);
+  const routedExchange = exchangeCode(rawRoutedExchange);
+  if (
+    (rawListingExchange !== null && listingExchange === null) ||
+    (rawRoutedExchange !== null && routedExchange === null)
+  ) {
+    return null;
+  }
+  const availableExchanges = validExchangeCodes(item.validExchanges ?? item.valid_exchanges);
+  if (listingExchange !== null) availableExchanges.add(listingExchange);
+  if (routedExchange !== null) availableExchanges.add(routedExchange);
+
+  let verifiedExchange: string | null;
+  if (identity.desiredExchange !== null) {
+    if (!availableExchanges.has(identity.desiredExchange)) return null;
+    verifiedExchange = identity.desiredExchange;
+  } else {
+    verifiedExchange = listingExchange ?? routedExchange;
+    if (verifiedExchange === null) return null;
+  }
+
+  const name = text(item.companyName ?? item.company_name) ?? candidate.name;
+  const etf = /\bETF\b/i.test(`${name} ${candidate.companyHeader ?? ""}`);
+  return {
+    conid: candidate.conid,
+    symbol: ticker.toUpperCase(),
+    name,
+    securityType: identity.securityType,
+    currency: detailCurrency,
+    exchange: verifiedExchange,
+    exchangeTimezone: identity.exchangeTimezone,
+    assetType:
+      identity.securityType === "CASH"
+        ? "FOREX"
+        : identity.assetType === "SG_STOCK"
+          ? etf
+            ? "SG_ETF"
+            : "SG_STOCK"
+          : etf
+            ? "US_ETF"
+            : "US_STOCK",
+    displaySymbol: identity.displaySymbol,
+  };
 }
 
 function availability(value: unknown): {
@@ -556,7 +610,10 @@ function normalizeHistory(
 }
 
 export interface IbkrProviderOptions {
-  readonly client: Pick<IbkrMarketDataClient, "searchContracts" | "getSnapshots" | "getHistory">;
+  readonly client: Pick<
+    IbkrMarketDataClient,
+    "searchContracts" | "getContractInfo" | "getSnapshots" | "getHistory"
+  >;
   readonly bindings?: IbkrBindingStore;
 }
 
@@ -572,45 +629,7 @@ export class IbkrMarketDataProvider implements MarketDataProvider {
     asset: ProviderAssetRef,
     context: ProviderRequestContext,
   ): Promise<ResolvedContract> {
-    if (
-      asset.provider === "IBKR" &&
-      asset.providerId !== undefined &&
-      asset.providerId !== null &&
-      CONID_PATTERN.test(asset.providerId)
-    ) {
-      const identity = requestIdentity(asset);
-      return {
-        conid: asset.providerId,
-        symbol: identity.searchSymbol,
-        name: identity.displaySymbol,
-        securityType: identity.securityType,
-        currency: identity.desiredCurrency,
-        exchange: identity.desiredExchange,
-        exchangeTimezone: identity.exchangeTimezone,
-        assetType: identity.assetType,
-        displaySymbol: identity.displaySymbol,
-      };
-    }
     const cacheKey = asset.providerSymbol.trim().toUpperCase();
-    const stored = this.options.bindings?.findResolvedByCanonicalSymbol(cacheKey);
-    if (
-      stored?.providerExternalId !== null &&
-      stored?.providerExternalId !== undefined &&
-      CONID_PATTERN.test(stored.providerExternalId)
-    ) {
-      const identity = requestIdentity(asset);
-      return {
-        conid: stored.providerExternalId,
-        symbol: identity.searchSymbol,
-        name: identity.displaySymbol,
-        securityType: identity.securityType,
-        currency: stored.currency,
-        exchange: stored.exchangeCode,
-        exchangeTimezone: identity.exchangeTimezone,
-        assetType: identity.assetType,
-        displaySymbol: identity.displaySymbol,
-      };
-    }
     const existing = this.resolved.get(cacheKey);
     if (existing !== undefined) return existing;
     const resolution = this.resolveUncached(asset, context);
@@ -623,13 +642,72 @@ export class IbkrMarketDataProvider implements MarketDataProvider {
     }
   }
 
+  private async verifyContract(
+    candidate: ContractSearchCandidate,
+    identity: ReturnType<typeof requestIdentity>,
+    context: ProviderRequestContext,
+  ): Promise<ResolvedContract | null> {
+    return normalizeVerifiedContract(
+      await this.options.client.getContractInfo(candidate.conid, context.signal),
+      candidate,
+      identity,
+    );
+  }
+
   private async resolveUncached(
     asset: ProviderAssetRef,
     context: ProviderRequestContext,
   ): Promise<ResolvedContract> {
     const identity = requestIdentity(asset);
     try {
-      const candidates = normalizeContractCandidates(
+      if (
+        asset.provider === "IBKR" &&
+        asset.providerId !== undefined &&
+        asset.providerId !== null &&
+        CONID_PATTERN.test(asset.providerId)
+      ) {
+        const supplied = await this.verifyContract(
+          {
+            conid: asset.providerId,
+            name: identity.displaySymbol,
+            companyHeader: null,
+          },
+          identity,
+          context,
+        );
+        if (supplied === null) {
+          throw new MarketDataProviderError(
+            failure(
+              "NOT_FOUND",
+              context,
+              "The supplied IBKR contract did not match the requested asset identity.",
+            ),
+          );
+        }
+        return supplied;
+      }
+
+      const stored = this.options.bindings?.findResolvedByCanonicalSymbol(
+        asset.providerSymbol.trim().toUpperCase(),
+      );
+      if (
+        stored?.providerExternalId !== null &&
+        stored?.providerExternalId !== undefined &&
+        CONID_PATTERN.test(stored.providerExternalId)
+      ) {
+        const verifiedStored = await this.verifyContract(
+          {
+            conid: stored.providerExternalId,
+            name: identity.displaySymbol,
+            companyHeader: null,
+          },
+          identity,
+          context,
+        );
+        if (verifiedStored !== null) return verifiedStored;
+      }
+
+      const candidates = normalizeContractSearchCandidates(
         await this.options.client.searchContracts(
           identity.searchSymbol,
           identity.securityType,
@@ -651,7 +729,16 @@ export class IbkrMarketDataProvider implements MarketDataProvider {
           ),
         );
       }
-      const resolved = candidates[0]!;
+      const resolved = await this.verifyContract(candidates[0]!, identity, context);
+      if (resolved === null) {
+        throw new MarketDataProviderError(
+          failure(
+            "NOT_FOUND",
+            context,
+            "The IBKR contract details did not match the requested asset identity.",
+          ),
+        );
+      }
       this.options.bindings?.saveResolvedByCanonicalSymbol(asset.providerSymbol, {
         provider: "IBKR",
         providerSymbol: asset.providerSymbol,

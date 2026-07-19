@@ -5,6 +5,7 @@ import {
   IbkrGatewayClient,
   type IbkrGatewayResponse,
   type IbkrGatewayTransport,
+  projectAuthenticationStatus,
 } from "@/infrastructure/market-data/ibkr/ibkr-gateway-client";
 import { loadConfig } from "@/lib/config/env";
 
@@ -62,7 +63,17 @@ describe("IBKR Client Portal Gateway diagnostics", () => {
       client({
         status: 200,
         retryAfter: null,
-        body: { authenticated: false, connected: true },
+        body: { authenticated: false, connected: true, competing: false },
+      }).getConnectionStatus(),
+    ).resolves.toMatchObject({
+      state: "LOGIN_REQUIRED",
+      loginUrl: "https://127.0.0.1:5000/",
+    });
+    await expect(
+      client({
+        status: 401,
+        retryAfter: null,
+        body: { authenticated: false, connected: null, competing: false },
       }).getConnectionStatus(),
     ).resolves.toMatchObject({
       state: "LOGIN_REQUIRED",
@@ -72,7 +83,7 @@ describe("IBKR Client Portal Gateway diagnostics", () => {
       client({
         status: 200,
         retryAfter: null,
-        body: { authenticated: true, connected: true },
+        body: { authenticated: true, connected: true, competing: false },
       }).getConnectionStatus(),
     ).resolves.toMatchObject({
       state: "AUTHENTICATED",
@@ -80,44 +91,77 @@ describe("IBKR Client Portal Gateway diagnostics", () => {
       loginUrl: null,
     });
     await expect(
-      client({ status: 200, retryAfter: null, body: { competing: true } }).getConnectionStatus(),
-    ).resolves.toMatchObject({ state: "COMPETING_SESSION" });
-    await expect(
       client({
         status: 200,
         retryAfter: null,
-        body: { message: "daily server reset" },
+        body: { authenticated: false, connected: null, competing: true },
+      }).getConnectionStatus(),
+    ).resolves.toMatchObject({ state: "COMPETING_SESSION" });
+    await expect(
+      client({
+        status: 503,
+        retryAfter: null,
+        body: { authenticated: false, connected: null, competing: false },
       }).getConnectionStatus(),
     ).resolves.toMatchObject({ state: "MAINTENANCE" });
     await expect(
       client({
         status: 429,
         retryAfter: "30",
-        body: { token: "do-not-expose" },
+        body: { authenticated: false, connected: null, competing: false },
       }).getConnectionStatus(),
     ).resolves.toMatchObject({ state: "RATE_LIMITED", retryAfterSeconds: 30 });
   });
 
   it("does not expose raw upstream fields, credentials, sessions, or account identifiers", async () => {
+    const projected = projectAuthenticationStatus({
+      authenticated: false,
+      connected: true,
+      username: "private-user",
+      session: "secret-session",
+      accountId: "U1234567",
+      cookie: "private-cookie",
+      MAC: "private-mac",
+      serverInfo: { serverName: "private-server" },
+      message: "login required for private-user U1234567",
+    });
     const status = await client({
       status: 200,
       retryAfter: null,
-      body: {
-        authenticated: false,
-        username: "private-user",
-        session: "secret-session",
-        accountId: "U1234567",
-        cookie: "private-cookie",
-        message: "login required for private-user U1234567",
-      },
+      body: projected,
     }).getConnectionStatus();
 
-    const encoded = JSON.stringify(status);
+    const encoded = JSON.stringify({ projected, status });
     expect(encoded).not.toContain("private-user");
     expect(encoded).not.toContain("secret-session");
     expect(encoded).not.toContain("U1234567");
     expect(encoded).not.toContain("private-cookie");
+    expect(encoded).not.toContain("private-mac");
+    expect(encoded).not.toContain("private-server");
+    expect(encoded).not.toContain("login required");
     expect(status.state).toBe("LOGIN_REQUIRED");
+  });
+
+  it("hard-bounds diagnostics even when the caller supplies a longer-lived signal", async () => {
+    const config = loadConfig({ RAZ_MARKET_DATA_MODE: "hybrid" });
+    const instance = new IbkrGatewayClient(config.ibkr, {
+      now: () => NOW,
+      timeoutMs: 1,
+      transport: {
+        readAuthenticationStatus(signal) {
+          return new Promise((_, reject) => {
+            signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+          });
+        },
+      },
+    });
+
+    await expect(instance.getConnectionStatus(new AbortController().signal)).resolves.toMatchObject(
+      {
+        state: "GATEWAY_UNREACHABLE",
+        authenticated: false,
+      },
+    );
   });
 
   it("marks Yahoo fallback active only for degraded hybrid mode", async () => {
@@ -130,24 +174,22 @@ describe("IBKR Client Portal Gateway diagnostics", () => {
     ).resolves.toMatchObject({ state: "GATEWAY_UNREACHABLE", fallbackActive: false });
   });
 
-  it("does not present an authenticated gateway as market-data ready while bootstrap is blocked", async () => {
+  it("reports an authenticated gateway as ready without activating Yahoo fallback", async () => {
     const gateway = client({
       status: 200,
       retryAfter: null,
-      body: { authenticated: true, connected: true },
+      body: { authenticated: true, connected: true, competing: false },
     });
 
     await expect(
       new IbkrDiagnosticsService({
         client: gateway,
         marketDataMode: "hybrid",
-        marketDataPrivacyBlocked: true,
       }).getStatus(),
     ).resolves.toMatchObject({
-      state: "UNKNOWN",
+      state: "AUTHENTICATED",
       authenticated: true,
-      fallbackActive: true,
-      safeMessage: expect.stringMatching(/privacy review/i),
+      fallbackActive: false,
     });
   });
 });

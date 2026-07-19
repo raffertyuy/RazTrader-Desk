@@ -200,14 +200,13 @@ asset ID / structured request
 Only `YahooMarketDataProvider` imports `yahoo-finance2`. `IbkrMarketDataProvider` calls the
 fixed loopback Client Portal Gateway through typed read-only infrastructure clients, while
 `HybridMarketDataProvider` routes capabilities and preserves the provider that actually supplied
-each normalized value. `IbkrMarketDataProvider` calls the
-fixed loopback Client Portal Gateway through typed read-only infrastructure clients.
-`RoutedMarketDataService` routes above separate Yahoo and IBKR `MarketDataService` instances, so
-fallback never overwrites or relabels another provider's cache row. The IBKR production transport
-currently fails closed before vendor-required account bootstrap because QR-002 prohibits receiving
-its raw account identifier. It accepts validated symbols, not URLs. Raw provider objects, cookies,
-crumbs, response bodies, and errors do not cross a normalizer. A failed attempt updates
-failure/backoff metadata but does not erase the last successful payload.
+each normalized value. `RoutedMarketDataService` routes above separate Yahoo and IBKR
+`MarketDataService` instances, so fallback never overwrites or relabels another provider's cache
+row. The IBKR transport uses only fixed diagnostics, discard-only session plumbing, contract
+identity, quote, FX, and history operations for existing canonical assets. It accepts validated
+symbols, not URLs. Raw provider objects, cookies, crumbs, response bodies, and errors do not cross
+a normalizer. A failed attempt updates failure/backoff metadata but does not erase the last
+successful payload.
 
 ### Ledger and portfolio
 

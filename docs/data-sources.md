@@ -5,9 +5,10 @@
 RazTrader Desk uses Yahoo Finance through the server-only `yahoo-finance2` adapter as its default
 zero-cost market-data source. Optional hybrid mode includes a server-only IBKR Client Portal
 Gateway adapter and routing policy for read-only quotes, FX, and charts through one year. IBKR never
-becomes a startup requirement and no trading endpoint is implemented. Authenticated IBKR market
-data is currently held fail-closed at its vendor-required account bootstrap; hybrid mode therefore
-uses Yahoo fallback until the privacy requirement is reconciled. Yahoo is unofficial, may be
+becomes a startup requirement and no portfolio or trading endpoint is implemented. IBKR enriches
+market data for existing local assets only; it does not import brokerage holdings or watchlist
+membership. Hybrid mode uses Yahoo fallback when IBKR is unavailable, unsupported, or not
+entitled. Yahoo is unofficial, may be
 delayed, rate-limited, incomplete, changed, or unavailable, and supplies no service-level or
 real-time guarantee. The application is useful without it: user data lives in SQLite and the last
 successful normalized market payload may remain available with an honest cached or stale label.
@@ -20,32 +21,29 @@ provider URL, and Cache Storage is not a market-data source.
 
 ## Runtime modes
 
-| `RAZ_MARKET_DATA_MODE` | Provider behavior                                                                             | Intended use                                                   |
-| ---------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `yahoo`                | Makes bounded server-side Yahoo requests and persists normalized successes/failures           | Normal local use                                               |
-| `hybrid`               | Yahoo research/search plus routed IBKR attempts and explicit Yahoo fallback for eligible data | Optional local diagnostics and privacy-safe fallback           |
-| `ibkr`                 | Strict read-only IBKR path; privacy-blocked capabilities remain unavailable                   | Diagnostics without silent Yahoo fallback                      |
-| `offline`              | Makes no upstream request; cache misses are unavailable and prior successes can remain stale  | Deliberate server-reachable provider-degradation testing/use   |
-| `fixture`              | Reads deterministic reviewed test data                                                        | Automated tests only; requires `RAZ_ENABLE_TEST_FIXTURES=true` |
+| `RAZ_MARKET_DATA_MODE` | Provider behavior                                                                            | Intended use                                                   |
+| ---------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `yahoo`                | Makes bounded server-side Yahoo requests and persists normalized successes/failures          | Normal local use                                               |
+| `hybrid`               | Yahoo research/search plus IBKR-preferred eligible data and explicit Yahoo fallback          | Optional authenticated local market data                       |
+| `ibkr`                 | Strict read-only IBKR path for IBKR-owned capabilities                                       | Diagnostics without silent Yahoo fallback                      |
+| `offline`              | Makes no upstream request; cache misses are unavailable and prior successes can remain stale | Deliberate server-reachable provider-degradation testing/use   |
+| `fixture`              | Reads deterministic reviewed test data                                                       | Automated tests only; requires `RAZ_ENABLE_TEST_FIXTURES=true` |
 
 An outage in Yahoo mode never falls through to fixtures. Unknown modes and unguarded fixture
 mode fail closed. Fixture values identify provider `FIXTURE` and must never be presented as
 live Yahoo data.
 
-### Current IBKR privacy hold
+### IBKR session and local-ownership boundary
 
-The Client Portal API requires `/iserver/accounts` before market-data snapshots and returns raw
-account identifiers from that bootstrap. Feature requirement QR-002 forbids RazTrader from
-requesting or receiving those identifiers. The production adapter therefore excludes
-`/iserver/accounts` and `/tickle` from its endpoint allowlist and raises a safe, non-retryable
-privacy-boundary failure before snapshot or history reads. Hybrid routing records the IBKR attempt
-and returns Yahoo with its real provider identity; strict `ibkr` mode remains unavailable. Gateway
-reachability and authentication diagnostics still work without exposing upstream bodies, cookies,
-sessions, account identifiers, or local paths.
+Client Portal requires `/iserver/accounts` before market-data snapshots and recommends `/tickle`
+while a session is actively used. RazTrader calls only those exact session operations, bounds and
+discards their bodies without parsing, and never stores, logs, returns, caches, backs up, exports,
+or otherwise uses the identifiers they contain. Authentication status projects only allowlisted
+booleans; public status text is locally authored.
 
-This is an explicit incomplete feature state, not an IBKR success claim. Authenticated validation
-requires a reviewed requirement change permitting a narrowly transient identifier with no
-persistence/logging/return/export, or a different vendor contract that avoids the identifier.
+The local watchlist owns membership and ordering. `ledger_events` remains the only source of
+portfolio membership, quantities, and accounting. No broker watchlist, holding, balance,
+transaction, execution, or order is read into either source.
 
 ## Capabilities
 
@@ -81,7 +79,11 @@ distinguishes **Not applicable** from **Not available** and does not turn either
 - Yahoo and IBKR execute through separate provider-scoped cache services. Routing happens above
   those caches so a Yahoo fallback cannot overwrite or masquerade as an IBKR cache entry.
 - One shared IBKR governor starts at most 10 requests per second. Historical reads use at most five
-  active requests, and bootstrap is singleflight.
+  active requests, account bootstrap is singleflight per authenticated client session, and
+  keepalive runs only on active market-data calls at intervals of at least 60 seconds.
+- Identifier-bearing session responses are limited to 64 KiB and discarded. Parsed
+  contract/market-data responses are limited to 1 MiB. Diagnostics time out after five seconds and
+  market-data operations after ten seconds.
 - IBKR history accepts at most 1,000 normalized bars per response; chart ranges longer than one year
   stay on Yahoo.
 - LAN scripts set an explicit LAN runtime flag. They disable IBKR reads automatically; hybrid mode
@@ -93,10 +95,11 @@ distinguishes **Not applicable** from **Not available** and does not turn either
 - No code bypasses CAPTCHA, robots, cookies, throttling, or other provider controls.
 
 Each provider-scoped cache wrapper makes at most two total attempts for retryable timeout, network,
-rate-limit, or upstream-server failures. Invalid requests, not-found/no-data outcomes,
-response-shape failures, and the IBKR privacy hold are not retried. Cache deserialization verifies
-that the stored provider matches the executing provider before either fresh or stale data is
-returned. See [market-data caching](market-data-caching.md).
+rate-limit, or upstream-server failures. The IBKR transport itself does not automatically retry;
+its documented snapshot flow uses one subscription/preflight read and one data read after 500 ms.
+Invalid requests, not-found/no-data outcomes, and response-shape failures are not retried. Cache
+deserialization verifies that the stored provider matches the executing provider before either
+fresh or stale data is returned. See [market-data caching](market-data-caching.md).
 
 ## Source, time, session, and freshness
 

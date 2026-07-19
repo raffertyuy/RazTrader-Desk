@@ -12,6 +12,8 @@
 - [x] The value and operating model are clear for a single local operator.
 - [x] All mandatory sections are present.
 - [x] The first milestone is separated from account reconciliation and Flex history.
+- [x] “Watchlist sync” is defined as market-data enrichment for existing local membership rather
+      than importing an IBKR watchlist or holdings.
 
 ## Requirement Completeness
 
@@ -29,6 +31,8 @@
 - [x] The existing constitution conflict on brokerage connectivity is identified for formal amendment before code implementation.
 - [x] Deterministic offline tests are required; live brokerage access is optional and separate.
 - [x] Secrets, sessions, cookies, account identifiers, local paths, and raw upstream bodies are excluded from public surfaces.
+- [x] The sole identifier-bearing preflight and keepalive responses are bounded and discarded
+      without parsing, retention, propagation, or persistence.
 - [x] Existing ledger and portfolio semantics remain unchanged.
 
 ## Traceability

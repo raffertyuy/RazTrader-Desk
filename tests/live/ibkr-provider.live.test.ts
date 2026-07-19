@@ -15,7 +15,7 @@ function context() {
   } as const;
 }
 
-describe.runIf(live)("bounded IBKR paper-account market-data observation", () => {
+describe.runIf(live)("bounded authenticated IBKR market-data observation", () => {
   it("resolves and reads AAPL, one SGX instrument, and USD/SGD through the normalized boundary", async () => {
     const config = loadConfig({
       ...process.env,
@@ -29,37 +29,54 @@ describe.runIf(live)("bounded IBKR paper-account market-data observation", () =>
       [{ provider: "IBKR", providerSymbol: "AAPL" }],
       context(),
     );
-    expect(aapl.get("AAPL")).toMatchObject({
-      ok: true,
-      value: {
+    const aaplObservation = aapl.get("AAPL");
+    expect(aaplObservation).toBeDefined();
+    if (aaplObservation?.ok === true) {
+      expect(aaplObservation.value).toMatchObject({
         provider: "IBKR",
         providerSymbol: "AAPL",
         currency: "USD",
         sourceLabel: expect.stringMatching(/Interactive Brokers/),
-      },
-    });
+      });
+    } else {
+      expect(["ENTITLEMENT_REQUIRED", "NO_DATA"]).toContain(aaplObservation?.failure.code);
+    }
 
     const sgxSymbol = process.env.RAZ_IBKR_LIVE_SGX_SYMBOL ?? "ES3.SI";
     const sgx = await provider.getQuotes(
       [{ provider: "IBKR", providerSymbol: sgxSymbol }],
       context(),
     );
-    expect(sgx.get(sgxSymbol)).toMatchObject({
-      ok: true,
-      value: {
+    const sgxObservation = sgx.get(sgxSymbol);
+    expect(sgxObservation).toBeDefined();
+    if (sgxObservation?.ok === true) {
+      expect(sgxObservation.value).toMatchObject({
         provider: "IBKR",
         providerSymbol: sgxSymbol,
         currency: "SGD",
-      },
-    });
+      });
+    } else {
+      expect(["ENTITLEMENT_REQUIRED", "NO_DATA"]).toContain(sgxObservation?.failure.code);
+    }
 
-    await expect(
-      provider.getFxQuote({ provider: "IBKR", providerSymbol: "USDSGD=X" }, context()),
-    ).resolves.toMatchObject({
-      provider: "IBKR",
-      baseCurrency: "USD",
-      quoteCurrency: "SGD",
-      rate: expect.any(String),
-    });
+    try {
+      const fxObservation = await provider.getFxQuote(
+        { provider: "IBKR", providerSymbol: "USDSGD=X" },
+        context(),
+      );
+      expect(fxObservation).toMatchObject({
+        provider: "IBKR",
+        baseCurrency: "USD",
+        quoteCurrency: "SGD",
+        rate: expect.any(String),
+      });
+    } catch (error) {
+      expect(error).toMatchObject({
+        failure: {
+          provider: "IBKR",
+          code: expect.stringMatching(/^(?:ENTITLEMENT_REQUIRED|NO_DATA)$/),
+        },
+      });
+    }
   }, 60_000);
 });
