@@ -203,6 +203,107 @@ retrieval time, session, and cache freshness have different meanings. Read
 [data sources](docs/data-sources.md) and [market-data caching](docs/market-data-caching.md)
 before interpreting values.
 
+## Interactive Brokers Client Portal Gateway
+
+Normal Yahoo and offline operation needs no broker account. To enrich quotes, FX, and charts for
+your existing local assets with broker-grade data, run Interactive Brokers' official Client Portal
+Gateway on the same computer and switch RazTrader into `hybrid` (or strict `ibkr`) mode. The gateway
+is a separate IBKR process; RazTrader only makes fixed read-only market-data reads against its local
+loopback API and never receives your IBKR username, password, two-factor code, cookies, or account
+identifiers.
+
+### Gateway prerequisites
+
+- An opened and funded IBKR Pro account.
+- A Java runtime supported by the current Client Portal Gateway distribution.
+- The Market Data API Acknowledgement completed in IBKR Client Portal, plus API-capable Level 1
+  market-data subscriptions for any exchange where you want live quotes. FX normally needs no extra
+  subscription. Missing entitlements are shown explicitly; hybrid mode then uses a labelled Yahoo
+  fallback.
+
+### Download and run the gateway
+
+1. Download the official **Client Portal Gateway** from Interactive Brokers' Web API documentation:
+   <https://ibkrcampus.com/campus/ibkr-api-page/webapi-doc/> (Client Portal API reference:
+   <https://ibkrcampus.com/campus/ibkr-api-page/cpapi-v1/>). Do not use a third-party build.
+2. Extract it to a private local directory, never inside this repository.
+3. Start it with the command shipped in the distribution. From the extracted folder that is
+   typically:
+
+   ```powershell
+   # Windows
+   bin\run.bat root\conf.yaml
+   ```
+
+   ```sh
+   # macOS / Linux
+   bin/run.sh root/conf.yaml
+   ```
+
+4. Open the gateway login page on the same computer at <https://localhost:5000>, accept its local
+   self-signed certificate, sign in, and complete two-factor authentication.
+5. Keep the gateway process running while you use RazTrader. Authentication is interactive and may
+   need repeating after a daily reset, IBKR maintenance, or a competing IBKR session.
+
+The default gateway API root RazTrader targets is `https://127.0.0.1:5000/v1/api`.
+
+Keep the gateway loopback-only: confirm its listener binds to `127.0.0.1`, that its `ips.allow` list
+contains only `127.0.0.1`, or that a firewall blocks inbound TCP 5000 from other machines. Pointing
+RazTrader at `127.0.0.1` does not by itself restrict a gateway that listens on `0.0.0.0`. IBKR reads
+are automatically disabled in LAN mode (`dev:lan` / `start:lan`).
+
+### Change `.env.local` before starting
+
+The defaults copied from `.env.example` already point at the local gateway, so the only value you
+must change is the mode:
+
+```dotenv
+# Change from the default `yahoo`:
+RAZ_MARKET_DATA_MODE=hybrid
+
+# Already set by default in .env.example — leave as-is unless your gateway differs:
+RAZ_IBKR_BASE_URL=https://127.0.0.1:5000/v1/api
+RAZ_IBKR_TLS_MODE=local-self-signed
+```
+
+- `RAZ_MARKET_DATA_MODE=hybrid` prefers IBKR for eligible reads and falls back to a visibly labelled
+  Yahoo result when IBKR is unavailable or not entitled. Use strict `ibkr` to keep IBKR-owned values
+  unavailable instead of falling back.
+- `RAZ_IBKR_BASE_URL` accepts only an exact HTTPS loopback URL ending in `/v1/api`.
+- `RAZ_IBKR_TLS_MODE=local-self-signed` trusts the gateway's local certificate only inside
+  RazTrader's dedicated IBKR HTTPS client; it does not weaken TLS for Yahoo, Node, or the process.
+  Switch to `strict` after installing a locally trusted gateway certificate. Never set
+  `NODE_TLS_REJECT_UNAUTHORIZED=0`.
+
+Then start RazTrader normally and confirm the connection in **Settings → Interactive Brokers**. Once
+it reports **Authenticated**, open **Watchlist → Refresh** to enrich existing assets. Only local
+watchlist/portfolio assets are enriched — no broker positions, balances, or watchlist membership are
+imported.
+
+For the full setup, status states, troubleshooting, and the optional live smoke, see
+[Interactive Brokers local setup](docs/ibkr-local-setup.md).
+
+### Why the gateway instead of pure Yahoo
+
+Yahoo Finance stays the zero-setup default and still supplies search, fundamentals, dividends,
+earnings, analyst targets, news, and long-range charts. Adding the gateway upgrades the data IBKR
+does better while keeping Yahoo for everything else — the hybrid is routed per capability, not an
+all-or-nothing switch.
+
+| Aspect                                                                                | Pure Yahoo (default)                                                                      | With IBKR gateway (`hybrid`)                                                                                         |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Quotes                                                                                | Unofficial; possibly delayed, rate-limited, or incomplete, with no availability guarantee | Broker-grade, entitlement-backed quotes (live or delayed per your IBKR subscription), with a labelled Yahoo fallback |
+| FX                                                                                    | Yahoo pair rates                                                                          | IBKR FX preferred (usually no extra subscription), Yahoo fallback                                                    |
+| Intraday–1-year charts                                                                | Yahoo bars                                                                                | IBKR bars where the interval and entitlement allow, Yahoo fallback                                                   |
+| Contract identity                                                                     | Symbol matching                                                                           | Confirmed IBKR contract (`conid`) for the selected asset                                                             |
+| Search, fundamentals, dividends, earnings, analyst targets, news, 5-year / max charts | Yahoo                                                                                     | Yahoo (unchanged — IBKR does not replace these cleanly)                                                              |
+| Setup                                                                                 | None                                                                                      | Funded IBKR Pro account, running gateway, entitlements, interactive login                                            |
+| Provenance                                                                            | Yahoo-labelled                                                                            | Source, session, and freshness always labelled; a Yahoo fallback is never presented as IBKR                          |
+
+Choose `hybrid` for the best fidelity with a safe fallback, strict `ibkr` for read-only diagnostics
+that never silently use Yahoo for IBKR-owned capabilities, and plain `yahoo` when you do not want to
+run the gateway at all.
+
 ## Import the sample portfolio
 
 The checked-in acceptance fixture is
