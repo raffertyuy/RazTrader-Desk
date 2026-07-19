@@ -198,6 +198,9 @@ asset ID / structured request
 ```
 
 Only `YahooMarketDataProvider` imports `yahoo-finance2`. `IbkrMarketDataProvider` calls the
+fixed loopback Client Portal Gateway through typed read-only infrastructure clients, while
+`HybridMarketDataProvider` routes capabilities and preserves the provider that actually supplied
+each normalized value. `IbkrMarketDataProvider` calls the
 fixed loopback Client Portal Gateway through typed read-only infrastructure clients.
 `RoutedMarketDataService` routes above separate Yahoo and IBKR `MarketDataService` instances, so
 fallback never overwrites or relabels another provider's cache row. The IBKR production transport
