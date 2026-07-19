@@ -78,8 +78,8 @@ npx playwright test --list --project=desktop-chromium
 npx playwright test --list --project=runtime-chromium tests/e2e/runtime-security.spec.ts
 ```
 
-The measured deterministic inventory is exactly 353 cases in 70 files. The 70-file figure is the
-current no-growth baseline. Keep the deterministic portfolio at no more than 353 cases without
+The measured deterministic inventory is exactly 354 cases in 70 files. The 70-file figure is the
+current no-growth baseline. Keep the deterministic portfolio at no more than 354 cases without
 adding a file, retain exactly 15 production cases across nine files, and retain the two runtime
 cases. A numeric target never permits deleting the last owner of a protected invariant.
 

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c97cca65-08a7-4897-838e-9a7670c19ded",
+  "id": "375d0885-7b61-4c7e-bc69-c431d0ef4218",
   "prevId": "ad08c233-fc10-44a9-aae7-bf78041c2438",
   "tables": {
     "asset_provider_bindings": {
@@ -370,7 +370,7 @@
         },
         "assets_provider_check": {
           "name": "assets_provider_check",
-          "value": "\"assets\".\"provider\" IN ('YAHOO', 'IBKR', 'FIXTURE')"
+          "value": "\"assets\".\"provider\" IN ('YAHOO', 'FIXTURE')"
         },
         "assets_provider_id_check": {
           "name": "assets_provider_id_check",

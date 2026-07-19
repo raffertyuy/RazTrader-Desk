@@ -6,7 +6,7 @@
 
 ### `assets`
 
-The existing canonical asset remains the user-facing identity referenced by watchlist, ledger, planning, imports, backups, and portfolio workflows. Existing `provider`, `provider_symbol`, and `provider_id` columns remain during this milestone for compatibility.
+The existing canonical asset remains the user-facing identity referenced by watchlist, ledger, planning, imports, backups, and portfolio workflows. Existing `provider`, `provider_symbol`, and `provider_id` columns remain during this milestone for compatibility. Their database constraint remains limited to the existing Yahoo and guarded fixture identities; IBKR identity belongs only in `asset_provider_bindings`.
 
 ### Market-data cache
 
@@ -50,6 +50,7 @@ One canonical asset may have multiple provider identities.
 3. Use deterministic UUID generation inside the migration or a stable derived identifier reviewed for repeatability.
 4. Preserve every existing asset row and cache record.
 5. Re-running migration through the normal migration system must not duplicate bindings.
+6. Do not rebuild the canonical `assets` parent table; populated ledger, watchlist, planning, and cache foreign keys remain valid throughout the additive migration.
 
 ## Backup compatibility
 

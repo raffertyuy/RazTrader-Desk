@@ -78,7 +78,7 @@ npx playwright test --list --project=desktop-chromium
 npx playwright test --list --project=runtime-chromium tests/e2e/runtime-security.spec.ts
 ```
 
-The retained inventory is exactly 353 deterministic cases in 70 files, exactly 15 production
+The retained inventory is exactly 354 deterministic cases in 70 files, exactly 15 production
 browser cases across nine files, and exactly two development-runtime cases. The 70-file count is
 the measured no-growth baseline. Counts never authorize deleting the last protected-invariant
 owner.

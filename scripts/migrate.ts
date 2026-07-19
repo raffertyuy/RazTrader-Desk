@@ -1,5 +1,7 @@
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parseEnv } from "node:util";
 
 import type { DatabaseClient } from "../src/infrastructure/db/client";
 
@@ -118,8 +120,22 @@ export function migrateDatabaseFromEnvironment(
   return createDatabaseClient({ filePath, migrate: true });
 }
 
+export function loadLocalEnvironment(
+  environment: NodeJS.ProcessEnv = process.env,
+  cwd: string = process.cwd(),
+): void {
+  const filePath = resolve(cwd, ".env.local");
+  if (!existsSync(filePath)) return;
+
+  const configured = parseEnv(readFileSync(filePath, "utf8"));
+  for (const [key, value] of Object.entries(configured)) {
+    environment[key] ??= value;
+  }
+}
+
 export async function main(): Promise<void> {
   assertSupportedRuntime();
+  loadLocalEnvironment();
   const client = migrateDatabaseFromEnvironment();
   try {
     process.stdout.write("Database migrations completed successfully.\n");

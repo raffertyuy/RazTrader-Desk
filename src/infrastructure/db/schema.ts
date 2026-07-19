@@ -32,6 +32,7 @@ export const marketDataKinds = [
 ] as const;
 export const idempotencyStates = ["PENDING", "COMPLETED"] as const;
 export const marketProviders = ["YAHOO", "IBKR", "FIXTURE"] as const;
+export const canonicalAssetProviders = ["YAHOO", "FIXTURE"] as const;
 export const providerBindingStatuses = ["RESOLVED", "AMBIGUOUS", "FAILED", "DISABLED"] as const;
 export const providerIdentityConfidences = ["CONFIRMED", "PARTIAL"] as const;
 
@@ -106,7 +107,7 @@ export const assets = sqliteTable(
     exchangeName: text("exchange_name"),
     exchangeTimezone: text("exchange_timezone"),
     nativeCurrency: text("native_currency").notNull(),
-    provider: text("provider", { enum: marketProviders }).notNull(),
+    provider: text("provider", { enum: canonicalAssetProviders }).notNull(),
     providerId: text("provider_id"),
     metadataSource: text("metadata_source", { enum: metadataSources }).notNull(),
     enrichmentStatus: text("enrichment_status", { enum: enrichmentStatuses }).notNull(),
@@ -132,7 +133,7 @@ export const assets = sqliteTable(
     check("assets_exchange_name_check", nullableBounded(table.exchangeName, 128)),
     check("assets_exchange_timezone_check", nullableBounded(table.exchangeTimezone, 64, false)),
     check("assets_currency_check", currencyCode(table.nativeCurrency)),
-    check("assets_provider_check", oneOf(table.provider, marketProviders)),
+    check("assets_provider_check", oneOf(table.provider, canonicalAssetProviders)),
     check("assets_provider_id_check", nullableBounded(table.providerId, 128)),
     check("assets_metadata_source_check", oneOf(table.metadataSource, metadataSources)),
     check("assets_enrichment_status_check", oneOf(table.enrichmentStatus, enrichmentStatuses)),
