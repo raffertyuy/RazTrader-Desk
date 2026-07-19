@@ -22,12 +22,14 @@ drizzle/meta/0000_snapshot.json
 drizzle/meta/0001_snapshot.json
 drizzle/meta/0002_snapshot.json
 drizzle/meta/_journal.json
+specs/006-ibkr-yahoo-hybrid/checklists/broker-privacy.md
 specs/006-ibkr-yahoo-hybrid/checklists/requirements.md
 specs/006-ibkr-yahoo-hybrid/data-model.md
 specs/006-ibkr-yahoo-hybrid/plan.md
 specs/006-ibkr-yahoo-hybrid/research.md
 specs/006-ibkr-yahoo-hybrid/spec.md
 specs/006-ibkr-yahoo-hybrid/tasks.md
+specs/006-ibkr-yahoo-hybrid/verification.md
 src/app/(workspace)/README.md
 src/app/(workspace)/error.tsx
 src/app/(workspace)/layout.tsx
@@ -103,6 +105,7 @@ src/application/services/market-workspace-service.ts
 src/application/services/planning-service.ts
 src/application/services/portfolio-service.ts
 src/application/services/preferences-service.ts
+src/application/services/routed-market-data-service.ts
 src/application/services/user-domain-dtos.ts
 src/application/services/watchlist-service.ts
 src/components/.gitkeep
@@ -126,6 +129,7 @@ src/components/ui/segmented-control.module.css
 src/components/ui/segmented-control.tsx
 src/components/ui/status-badge.module.css
 src/components/ui/status-badge.tsx
+src/components/ui/table-layout.ts
 src/components/workspace/desktop-navigation.tsx
 src/components/workspace/desktop-shell.module.css
 src/components/workspace/desktop-shell.tsx
@@ -138,6 +142,7 @@ src/components/workspace/routed-workspace.tsx
 src/components/workspace/version-conflict.tsx
 src/components/workspace/workspace-chrome.tsx
 src/components/workspace/workspace-command-bar.tsx
+src/components/workspace/workspace-fallback-focus.ts
 src/components/workspace/workspace-location.ts
 src/components/workspace/workspace-notice.tsx
 src/components/workspace/workspace-resource-boundary.tsx
@@ -189,6 +194,11 @@ src/features/market-data/money-value.tsx
 src/features/market-data/presentation-context.tsx
 src/features/market-data/provenance.module.css
 src/features/market-data/provenance.tsx
+src/features/market-workspace/market-workspace-context.tsx
+src/features/market-workspace/market-workspace-frame.tsx
+src/features/market-workspace/market-workspace.module.css
+src/features/market-workspace/navigator-rows.tsx
+src/features/market-workspace/unified-market-navigator.tsx
 src/features/planning/planning-editors.tsx
 src/features/planning/planning.module.css
 src/features/planning/targets-table.tsx
@@ -224,8 +234,6 @@ src/features/watchlist/asset-search-dialog.tsx
 src/features/watchlist/global-asset-search.module.css
 src/features/watchlist/global-asset-search.tsx
 src/features/watchlist/use-watchlist.ts
-src/features/watchlist/watchlist-rail.tsx
-src/features/watchlist/watchlist-table.tsx
 src/features/watchlist/watchlist-workspace.module.css
 src/features/watchlist/watchlist-workspace.tsx
 src/infrastructure/.gitkeep
@@ -242,6 +250,7 @@ src/infrastructure/market-data/ibkr/hybrid-provider.ts
 src/infrastructure/market-data/ibkr/ibkr-gateway-client.ts
 src/infrastructure/market-data/ibkr/ibkr-market-data-client.ts
 src/infrastructure/market-data/ibkr/ibkr-provider.ts
+src/infrastructure/market-data/ibkr/ibkr-request-governor.ts
 src/infrastructure/market-data/offline-provider.ts
 src/infrastructure/market-data/sqlite-quote-reader.ts
 src/infrastructure/market-data/yahoo/yahoo-normalizer.ts
@@ -268,6 +277,7 @@ src/lib/client/contracts/planning.ts
 src/lib/client/contracts/portfolio.ts
 src/lib/client/contracts/preferences.ts
 src/lib/config/env.ts
+src/lib/presentation/numbers.ts
 src/lib/security/markdown-policy.ts
 src/lib/security/requests.ts
 src/lib/security/urls.ts
@@ -323,6 +333,7 @@ tests/integration/market-data/in-memory-market-cache.ts
 tests/integration/market-data/sqlite-quote-reader.test.ts
 tests/integration/repositories/import.test.ts
 tests/integration/repositories/ledger.test.ts
+tests/integration/repositories/preferences.test.ts
 tests/integration/repositories/watchlist.test.ts
 tests/live/.gitkeep
 tests/live/ibkr-provider.live.test.ts
@@ -333,11 +344,14 @@ tests/unit/.gitkeep
 tests/unit/accounting/accounting-regression.test.ts
 tests/unit/accounting/ledger-projector.test.ts
 tests/unit/accounting/ledger-validation.test.ts
+tests/unit/application/market-workspace-service.test.ts
 tests/unit/application/watchlist-service.test.ts
 tests/unit/backup/backup-schema.test.ts
 tests/unit/components/async-region.test.tsx
+tests/unit/components/data-table.test.tsx
 tests/unit/components/legacy-pwa-cleanup.test.ts
 tests/unit/components/market-data-values.test.tsx
+tests/unit/components/preferences-consumers.test.tsx
 tests/unit/components/safe-markdown.test.tsx
 tests/unit/currency/fx-conversion.test.ts
 tests/unit/currency/portfolio-aggregation.test.ts
@@ -351,14 +365,17 @@ tests/unit/imports/import-preview.test.ts
 tests/unit/indicators/technical-indicators.test.ts
 tests/unit/lib/client-api.test.ts
 tests/unit/lib/config.test.ts
+tests/unit/lib/presentation-numbers.test.ts
 tests/unit/lib/time.test.ts
 tests/unit/market-data/cache-policy.test.ts
 tests/unit/market-data/fx-service.test.ts
 tests/unit/market-data/ibkr-gateway-client.test.ts
 tests/unit/market-data/ibkr-market-data-client.test.ts
 tests/unit/market-data/ibkr-provider.test.ts
+tests/unit/market-data/ibkr-request-governor.test.ts
 tests/unit/market-data/news-normalization.test.ts
 tests/unit/market-data/provider-contract.test.ts
+tests/unit/market-data/routed-market-data-service.test.ts
 tests/unit/market-data/yahoo-normalizer.test.ts
 tests/unit/market-data/yahoo-provider.test.ts
 tests/unit/scripts/local-runtime.test.ts
