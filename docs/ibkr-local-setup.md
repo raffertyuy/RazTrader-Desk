@@ -30,11 +30,52 @@ official
 
 ## Gateway startup
 
-1. Extract the official Client Portal Gateway to a private local directory.
-2. Start the gateway using the command supplied with its distribution.
-3. Open the gateway login page on the same computer.
-4. Sign in and complete two-factor authentication.
-5. Keep the gateway process running while using RazTrader.
+1. Download the official Client Portal Gateway from the vendor documentation linked above.
+2. Extract it into `clientportal.gw/` at the RazTrader repository root. The directory is ignored by
+   Git and must contain `bin/run.bat`, `bin/run.sh`, and `root/conf.yaml`.
+3. From the repository root, run the platform launcher:
+
+   ```powershell
+   # Windows PowerShell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\start-with-ibkr.ps1
+   ```
+
+   ```sh
+   # macOS or Linux
+   bash ./start-with-ibkr.sh
+   ```
+
+4. Open <https://localhost:5000>, accept the local certificate, sign in, and complete two-factor
+   authentication.
+5. Keep the Gateway process running while using RazTrader.
+
+The launcher checks `127.0.0.1:5000` first. If the port is already listening it leaves that process
+alone; otherwise it starts the platform-specific Gateway script in the background and waits up to
+60 seconds. It then starts RazTrader in `hybrid` mode. This is a TCP-port check, not authentication:
+the user still completes IBKR login and MFA in the browser. If another application owns port 5000,
+stop it before using the launcher.
+
+If port 3000 is already occupied, the interactive launcher defaults to leaving it unchanged. It may
+restart an existing process only when both the RazTrader health response and the operating-system
+listener command identify this exact checkout. A verified RazTrader can be restarted on port 3000
+or stopped and restarted on another validated port. An unrelated application is never terminated;
+RazTrader may instead use another port. Ambiguous ownership fails closed.
+
+There is deliberately no production build before this development startup. `next dev` recompiles
+changed source automatically. The launcher also refuses to run two development instances from the
+same checkout simultaneously because they would contend for `.next` and the local SQLite database.
+
+For visible vendor diagnostics, start the Gateway manually from `clientportal.gw/`:
+
+```powershell
+# Windows
+.\bin\run.bat .\root\conf.yaml
+```
+
+```sh
+# macOS or Linux
+sh ./bin/run.sh ./root/conf.yaml
+```
 
 The default gateway API root used by RazTrader is:
 
@@ -52,8 +93,9 @@ Gateway that listens on `0.0.0.0`.
 
 ## RazTrader configuration
 
-Copy `.env.example` to `.env.local` if the local file does not already exist. For the recommended
-mode:
+The platform launcher forces `hybrid` mode for the RazTrader process it starts. Copy `.env.example`
+to `.env.local` if the local file does not already exist, and use these values when starting the app
+manually:
 
 ```dotenv
 RAZ_MARKET_DATA_MODE=hybrid
@@ -79,6 +121,9 @@ HTTPS client. It does not disable certificate verification for Yahoo, Node.js, o
 whole. Use `strict` after configuring a locally trusted gateway certificate.
 
 ## Start and inspect status
+
+For the normal IBKR startup, run the platform launcher documented above. For a manual startup, run
+the Gateway first and then use a second terminal:
 
 ```powershell
 npm run db:migrate

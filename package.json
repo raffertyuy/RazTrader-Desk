@@ -17,6 +17,7 @@
   "scripts": {
     "predev": "tsx scripts/require-runtime.ts",
     "dev": "next dev --hostname 127.0.0.1 --port 3000",
+    "dev:ibkr": "tsx scripts/start-with-ibkr.ts",
     "predev:lan": "tsx scripts/require-runtime.ts",
     "dev:lan": "tsx scripts/run-next-lan.ts dev",
     "prebuild": "tsx scripts/require-runtime.ts",

@@ -130,7 +130,7 @@ export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }
         {({ data }) => (
           <div className={styles.quoteStrip}>
             <div>
-              <span>Last available price</span>
+              <span className={styles.quoteLabel}>Last available price</span>
               <strong>
                 <MoneyValue
                   value={data.regularMarketPrice}
@@ -141,7 +141,7 @@ export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }
               </strong>
             </div>
             <div>
-              <span>Regular move</span>
+              <span className={styles.quoteLabel}>Regular move</span>
               <strong>
                 <ChangeValue
                   value={data.regularMarketChange}
@@ -153,7 +153,7 @@ export function AssetResearchWorkspace({ assetId }: Readonly<{ assetId: string }
               </strong>
             </div>
             <div>
-              <span>Extended session</span>
+              <span className={styles.quoteLabel}>Extended session</span>
               <ExtendedSession
                 extended={data.extended}
                 assetType={asset.assetType}

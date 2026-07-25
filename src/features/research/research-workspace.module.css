@@ -103,8 +103,8 @@
 
 .quoteStrip > div {
   display: grid;
-  gap: 2px;
-  padding: 9px 12px;
+  gap: 4px;
+  padding: 11px 12px;
   border-inline-end: 1px solid var(--border);
 }
 
@@ -112,7 +112,7 @@
   border-inline-end: 0;
 }
 
-.quoteStrip span,
+.quoteLabel,
 .metricList dt,
 .compactGrid dt {
   color: var(--text-faint);
@@ -127,6 +127,16 @@
 .compactGrid dd,
 .evidenceTable {
   font-variant-numeric: tabular-nums lining-nums;
+}
+
+.quoteStrip > div > strong,
+.quoteStrip > div > span[role="group"] {
+  font-size: var(--font-section);
+  line-height: 1.25;
+}
+
+.quoteStrip > div > span[role="group"] small {
+  font-size: var(--font-meta);
 }
 
 .primary {
